@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'self'; object-src 'none'; form-action 'none';">
+<meta name="theme-color" content="#f6f8fb">
+<title>Entstehung – Der Ernährungs-Teller</title>
+<style>
+:root {
+  --bg: #f6f8fb; --bg2: #ffffff; --card: #ffffff; --card-h: #f1f5f9;
+  --border: #d8e0ec; --text: #0f172a; --muted: #475569; --dim: #64748b;
+  --accent: #0284c7; --accent-bg: rgba(2, 132, 199, 0.11);
+  --user-bg: #eef7ff; --user-border: #bae6fd;
+  --bot-bg: #ffffff; --bot-border: #d8e0ec;
+  --bug-bg: #fff1f2; --bug-text: #be123c; --bug-border: #fecdd3;
+  --status-bg: #f8fafc; --shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+  --radius: 14px;
+}
+body.dark {
+  --bg: #0b101b; --bg2: #111827; --card: #161f30; --card-h: #1e2a40;
+  --border: #26334a; --text: #eef2f8; --muted: #94a3b8; --dim: #64748b;
+  --accent: #38bdf8; --accent-bg: rgba(56, 189, 248, 0.15);
+  --user-bg: #12263f; --user-border: #1e4268;
+  --bot-bg: #161f30; --bot-border: #26334a;
+  --bug-bg: rgba(251, 113, 133, 0.14); --bug-text: #fda4af; --bug-border: rgba(251, 113, 133, 0.35);
+  --status-bg: #0f1727; --shadow: 0 8px 26px rgba(0, 0, 0, 0.4);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.58; -webkit-text-size-adjust: 100%;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.86em; background: var(--card-h);
+  border: 1px solid var(--border); padding: 1px 5px; border-radius: 5px;
+}
+.topbar {
+  position: sticky; top: 0; z-index: 20;
+  background: var(--bg2); border-bottom: 1px solid var(--border);
+  padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+.topbar-links { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 12px; border-radius: 999px; font-size: 0.86rem; font-weight: 600;
+  border: 1px solid var(--border); background: var(--card); color: var(--text);
+  cursor: pointer; text-decoration: none;
+}
+.btn:hover { background: var(--card-h); text-decoration: none; }
+.btn-primary { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
+.wrap { max-width: 820px; margin: 0 auto; padding: 26px 16px 64px; }
+.hero {
+  background: var(--card); border: 1px solid var(--border); border-radius: 18px;
+  padding: 24px; box-shadow: var(--shadow); margin-bottom: 24px;
+}
+.hero h1 { margin: 0 0 8px; font-size: 1.6rem; line-height: 1.25; }
+.hero .sub { margin: 0 0 12px; color: var(--muted); font-size: 0.98rem; }
+.hero p { margin: 0; color: var(--muted); font-size: 0.94rem; }
+.day-sep {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  margin: 26px 0 12px; padding-bottom: 6px; border-bottom: 1px dashed var(--border);
+}
+.day-pill {
+  background: var(--accent-bg); color: var(--accent);
+  font-weight: 700; font-size: 0.84rem; padding: 4px 11px; border-radius: 999px;
+}
+.day-sub { color: var(--muted); font-size: 0.9rem; font-weight: 600; }
+.msg {
+  border-radius: var(--radius); padding: 14px 16px; margin: 12px 0;
+  border: 1px solid var(--bot-border); background: var(--bot-bg); box-shadow: var(--shadow);
+}
+.msg-user { background: var(--user-bg); border-color: var(--user-border); }
+.msg-head {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin-bottom: 8px; font-size: 0.82rem; color: var(--dim);
+}
+.msg-who { font-weight: 700; color: var(--text); }
+.msg-time { margin-left: auto; font-variant-numeric: tabular-nums; }
+.bug-tag {
+  background: var(--bug-bg); color: var(--bug-text); border: 1px solid var(--bug-border);
+  border-radius: 999px; padding: 1px 8px; font-size: 0.74rem; font-weight: 600;
+}
+.msg-body p { margin: 0 0 8px; }
+.msg-body p:last-child { margin-bottom: 0; }
+.msg-body ul { margin: 6px 0 6px 20px; padding: 0; }
+.msg-body li { margin: 3px 0; }
+.msg-status {
+  display: flex; align-items: flex-start; gap: 8px;
+  background: var(--status-bg); border: 1px solid var(--border);
+  border-radius: 10px; padding: 9px 13px; margin: 10px 0;
+  font-size: 0.88rem; color: var(--muted);
+}
+footer {
+  margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border);
+  color: var(--dim); font-size: 0.84rem; display: flex; flex-wrap: wrap;
+  justify-content: space-between; gap: 10px;
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-links">
+    <a class="btn btn-primary" href="./">← Zur App (Der Ernährungs-Teller)</a>
+    <a class="btn" href="https://github.com/sturmju/ernaehrungs-teller" target="_blank" rel="noopener noreferrer">GitHub Repo</a>
+    <a class="btn" href="https://jsturm.de/" target="_blank" rel="noopener noreferrer">jsturm.de</a>
+  </div>
+  <button id="theme-btn" class="btn" type="button">🌙 Dunkel</button>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1>🍽️ Entstehung: Der Ernährungs-Teller</h1>
+    <p class="sub">Vom druckbaren Kinder-Brettspiel zum Nährstoff-Lernspiel mit 196 Speisen &amp; 45-Zutaten-Baukasten</p>
+    <p>Dokumentierte Entwicklung vom 5. Juli bis 3. August 2026 — inklusive echter Chat-Ausschnitte zur bewussten Entscheidung gegen KI-geschätzte Nährwerte und für die Schweizer Nährwertdatenbank.</p>
+  </section>
+
+  <section id="timeline">
+<div class="day-sep"><div class="day-pill">📅 5. Juli 2026</div><div class="day-sub">Vom gedruckten Brettspiel zur interaktiven Browser-App (v1 → v3)</div></div>
+<div class="msg-status"><span class="st-ico">🧭</span><span class="st-txt"><strong>Ursprung als Kartenspiel:</strong> Alles begann mit der Idee für ein druckbares Ernährungs-Brettspiel für Kinder (2. &amp; 5. Klasse): ein runder Teller mit fünf farbigen Nährstoff-Sektoren und Essenskarten mit Symbolen (⚡ Kohlenhydrate, 💪 Proteine, 🛡️ Fette, ⭐ Vitamine, 🧹 Ballaststoffe).</span></div>
+<article class="msg msg-bot"><div class="msg-head"><span class="msg-who">✨ KI-Assistent</span></div><div class="msg-body"><p>Noch am selben Tag entstand die <strong>Browser-Version</strong> — in drei schnellen Iterationen:</p><ul><li><strong>v1:</strong> Tetris-artige Nährstoff-Säulen für einen ganzen Tag (68 Speisen nach Mahlzeiten sortiert, Konfetti bei Zieltreffer).</li><li><strong>v2:</strong> Umstellung von groben Chips auf <strong>echte Nährwertdaten</strong> (kJ, Kohlenhydrate, Protein, Fett, Ballaststoffe, Vitamin C, Salz) mit fließenden Balken, Energie-Balken (6.900–8.200 kJ), Hover-Infoboxen und einem <strong>💡 Tipp-Motor</strong>, der automatisch ausgewogene Tausch- und Ergänzungsvorschläge berechnet.</li><li><strong>v3:</strong> Zwei Zielbereiche je Säule (grau = akzeptabel, grün = optimal) mit Live-Tageswertung von <strong>0 bis 100 Punkten</strong>.</li></ul></div></article>
+<div class="day-sep"><div class="day-pill">📅 7. &amp; 15. Juli 2026</div><div class="day-sub">196 internationale Gerichte &amp; Offline-PWA</div></div>
+<div class="msg-status"><span class="st-ico">🧭</span><span class="st-txt"><strong>7. Juli:</strong> Ausbau der Speisekarte von 116 auf <strong>196 deutsche &amp; internationale Gerichte</strong> (von Porridge, Brezel und Maultaschen bis Ramen, Falafel, Pad Thai und Bubble Tea).</span></div>
+<div class="msg-status"><span class="st-ico">🧭</span><span class="st-txt"><strong>15. Juli:</strong> Ausbau zur installierbaren Offline-PWA (App-Icons, Manifest, Service Worker).</span></div>
+<div class="day-sep"><div class="day-pill">📅 2. August 2026</div><div class="day-sub">Suche, Grundsatzentscheidung gegen KI-Zahlen &amp; Baukasten (Schweizer BLV-Daten)</div></div>
+<article class="msg msg-user"><div class="msg-head"><span class="msg-who">👤 Jürgen</span><time class="msg-time">13:37</time></div><div class="msg-body"><p>Kann man ein Suchfeld über alle Kategorien einbauen? Und wie bekommen wir noch mehr Speisen rein — per KI erzeugen lassen oder über eine öffentliche Datenbank? Oder Grundnahrungsmittel zum Selbst-Zusammenstellen (z. B. Nudeln, Kartoffeln, Brot, Butter, Schinken)?</p></div></article>
+<article class="msg msg-bot"><div class="msg-head"><span class="msg-who">✨ KI-Assistent</span><time class="msg-time">13:43</time></div><div class="msg-body"><p>Das <strong>Suchfeld über alle Kategorien</strong> (umlaut-tolerant: „muesli“ findet „Müsli“) ist drin.</p><p><strong>Klare Empfehlung gegen KI-generierte Nährwerte:</strong> Ein Sprachmodell erfindet plausibel klingende Zahlen — bei einem Lernspiel, das Kindern zeigen soll, wie viel Salz oder Protein wirklich in Lebensmitteln steckt, ist das die falsche Datenquelle. Stattdessen: ein <strong>Baukasten aus echten Grundnahrungsmitteln</strong> auf Basis der <strong>Schweizer Nährwertdatenbank (BLV)</strong>.</p></div></article>
+<article class="msg msg-user"><div class="msg-head"><span class="msg-who">👤 Jürgen</span><time class="msg-time">14:03</time></div><div class="msg-body"><p>Ja mach das mit dem Baukasten</p></div></article>
+<article class="msg msg-bot"><div class="msg-head"><span class="msg-who">✨ KI-Assistent</span><time class="msg-time">14:11</time></div><div class="msg-body"><p>Der neue Reiter <strong>🧩 Baukasten</strong> ist fertig: <strong>45 Grundnahrungsmittel</strong>, exakt aus der Schweizer Nährwertdatenbank des BLV (1.216 generische Lebensmittel, Stand 07/2026) pro Portion berechnet. Mehrere Zutaten lassen sich frei kombinieren (z. B. Vollkornbrot + Butter + Schinken = 870 kJ, 1,1 g Salz) und als eigene Mahlzeit auf den Teller legen.</p></div></article>
+<article class="msg msg-user"><div class="msg-head"><span class="msg-who">👤 Jürgen</span><span class="bug-tag">Test &amp; Feinschliff</span><time class="msg-time">14:33</time></div><div class="msg-body"><p>Die Suche durchsucht nicht den Baukasten. Und die Hints sollen verschwinden sobald man scrollt. Können wir noch halbe Portionen einführen? Evtl. dass man bei den ausgewählten Mahlzeiten umschalten kann?</p></div></article>
+<article class="msg msg-bot"><div class="msg-head"><span class="msg-who">✨ KI-Assistent</span><time class="msg-time">14:37</time></div><div class="msg-body"><p>Alle drei Punkte umgesetzt: Die Suche findet jetzt auch Baukasten-Zutaten (mit 🧩 markiert), Infoboxen schließen beim Scrollen automatisch, und jede ausgewählte Mahlzeit hat einen Portionsschalter <strong>1× → ½ → 2×</strong>, der sofort alle Nährwerte, den Tages-Score und die 💡-Tipps neu berechnet.</p></div></article>
+<div class="day-sep"><div class="day-pill">📅 3. August 2026</div><div class="day-sub">UI-Feinschliff aus dem Live-Test</div></div>
+<article class="msg msg-user"><div class="msg-head"><span class="msg-who">👤 Jürgen</span><span class="bug-tag">Bugfix</span><time class="msg-time">09:13</time></div><div class="msg-body"><p>Auf den Teller-Karten überlappt der Portionsumschalter mit dem ⓘ-Button oben links. Ich glaube, das ⓘ brauchen wir gar nicht, weil der Tooltip ohnehin beim Hovern/Antippen erscheint.</p></div></article>
+<article class="msg msg-bot"><div class="msg-head"><span class="msg-who">✨ KI-Assistent</span><time class="msg-time">09:18</time></div><div class="msg-body"><p>Überflüssigen ⓘ-Button samt Pin-Mechanik entfernt und im echten Browser gegengeprüft — jetzt sitzen oben links sauber der Portionsschalter (½ / 1× / 2×) und oben rechts das ×.</p></div></article>
+  </section>
+
+  <footer>
+    <span>Erstellt von <a href="https://jsturm.de/" target="_blank" rel="noopener noreferrer">Jürgen Sturm</a> mit KI-Unterstützung</span>
+    <span>Quellcode (MIT): <a href="https://github.com/sturmju/ernaehrungs-teller" target="_blank" rel="noopener noreferrer">github.com/sturmju/ernaehrungs-teller</a></span>
+  </footer>
+</main>
+
+<script>
+(function() {
+  const btn = document.getElementById('theme-btn');
+  const key = 'entstehung-dark-ernaehrungs-teller';
+  function setTheme(dark) {
+    document.body.classList.toggle('dark', dark);
+    btn.textContent = dark ? '☀️ Hell' : '🌙 Dunkel';
+    try { localStorage.setItem(key, dark ? '1' : '0'); } catch(e) {}
+  }
+  try {
+    if (localStorage.getItem(key) === '1' || (localStorage.getItem(key) === null && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+      setTheme(true);
+    }
+  } catch(e) {}
+  btn.addEventListener('click', () => setTheme(!document.body.classList.contains('dark')));
+})();
+</script>
+</body>
+</html>

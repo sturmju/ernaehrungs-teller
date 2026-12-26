@@ -1,0 +1,1286 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Der Ernährungs-Teller · Das Spiel</title>
+<link rel="manifest" href="teller_manifest.json" crossorigin="use-credentials">
+<meta name="theme-color" content="#4CA854">
+<link rel="icon" type="image/png" href="teller_icon_192.png">
+<!-- iOS wertet das Manifest kaum aus und braucht eigene Angaben: -->
+<link rel="apple-touch-icon" href="teller_icon_192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Teller-Spiel">
+<style>
+  :root{
+    --kh:#F5BD0D;  --kh-d:#B78400;
+    --pro:#E64D38; --pro-d:#A82A1C;
+    --fett:#3D85C7;--fett-d:#215690;
+    --vit:#4CA854; --vit-d:#297334;
+    --bal:#A87342; --bal-d:#704A26;
+    --salz:#8A9199;--salz-d:#5c6269;
+    --ink:#22252a; --grey:#727880; --line:#e4e6ea;
+    --cream:#fdfbf4; --card:#ffffff; --good:#3ba55d;
+    --bg:#f4f1e8;
+    --shadow:0 6px 18px rgba(30,30,40,.08);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    background:var(--bg);color:var(--ink);
+    line-height:1.45;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .wrap{max-width:1500px;margin:0 auto;padding:10px 14px 90px}
+  header{padding:4px 2px 2px}
+  .hbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  h1{font-size:clamp(18px,3vw,24px);margin:0;font-weight:800;letter-spacing:-.4px}
+  header p{margin:4px 0 0;color:var(--grey);font-size:12.5px;line-height:1.35}
+  .points{
+    display:inline-flex;align-items:center;gap:6px;
+    background:#fff;border:1px solid var(--line);border-radius:999px;
+    padding:5px 13px;font-weight:700;font-size:14px;box-shadow:var(--shadow);white-space:nowrap
+  }
+  /* ---- Spalten-Layout ---- */
+  .layout{display:flex;flex-direction:column;gap:16px;margin-top:14px}
+  .sec-h{font-size:15px;font-weight:800;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+  .livescore{margin-left:auto;font-size:13px;font-weight:800;padding:3px 11px;border-radius:999px;
+    background:#eef0f3;color:var(--grey);transition:.25s}
+  .livescore.ok{background:rgba(59,165,93,.16);color:var(--vit-d)}
+  .livescore.opt{background:var(--vit);color:#fff}
+  /* Laptop / Desktop: drei Spalten nebeneinander – Katalog | Ausgewählte | Tagesansicht */
+  @media(min-width:1000px){
+    .layout{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:start}
+    .layout>*{min-width:0}
+    .col-day{position:sticky;top:12px}
+    .col-day .plate-card{margin-top:0}
+    .picker,.eaten{margin-top:0}
+  }
+  /* ---- Energie-Balken ---- */
+  .plate-card{background:var(--card);border-radius:22px;box-shadow:var(--shadow);
+    padding:16px 8px 12px;margin-top:14px}
+  .ebar{margin:2px 8px 16px;cursor:default}
+  .ebar-top{display:flex;justify-content:space-between;align-items:baseline;
+    font-size:13px;font-weight:800;margin-bottom:5px}
+  .ebar-top .lab{color:var(--grey)}
+  .ewell{position:relative;height:16px;background:#f1f0e8;border-radius:9px;
+    border:1.5px solid var(--line);overflow:hidden;box-shadow:inset 0 2px 6px rgba(0,0,0,.06)}
+  .eband{position:absolute;top:0;bottom:0;background:rgba(120,130,140,.12);
+    border-left:1.5px dashed rgba(120,130,140,.4);border-right:1.5px dashed rgba(120,130,140,.4)}
+  .eband.inner{background:rgba(59,165,93,.24);
+    border-left:2px dashed rgba(60,120,80,.5);border-right:2px dashed rgba(60,120,80,.5)}
+  .efill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:9px;
+    background:linear-gradient(90deg,#F5BD0D,#F0A50D);transition:width .35s cubic-bezier(.2,.9,.3,1)}
+  .ewell.over .efill{background:linear-gradient(90deg,#E64D38,#c93b28)}
+  /* ---- Nährstoff-Säulen (fließend) ---- */
+  .tetris{display:flex;gap:5px;justify-content:center;align-items:flex-end}
+  .col{flex:1 1 0;max-width:78px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:default}
+  .col-head{font-size:19px;line-height:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.12))}
+  .well{position:relative;width:100%;background:#f1f0e8;border-radius:10px;
+    border:1.5px solid var(--line);box-shadow:inset 0 2px 7px rgba(0,0,0,.06);overflow:hidden}
+  .band{position:absolute;left:0;right:0;background:rgba(120,130,140,.10);
+    border-top:1.5px dashed rgba(120,130,140,.35);border-bottom:1.5px dashed rgba(120,130,140,.35);
+    transition:background .3s,border-color .3s}
+  .band.inner{background:rgba(59,165,93,.20);
+    border-top:2px dashed rgba(60,120,80,.5);border-bottom:2px dashed rgba(60,120,80,.5)}
+  .well.ok .band.inner{background:rgba(59,165,93,.28)}
+  .well.opt .band.inner{background:rgba(59,165,93,.46);border-color:var(--good)}
+  .blocks{position:absolute;left:6px;right:6px;bottom:6px;display:flex;flex-direction:column-reverse}
+  .fill-base,.fill-over{width:100%;
+    background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.16) 0 1px,transparent 1px 13px),
+                     repeating-linear-gradient(0deg,transparent 0 12px,rgba(0,0,0,.10) 12px 14px);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.35);
+    transition:height .35s cubic-bezier(.2,.9,.3,1)}
+  .fill-base{border-radius:4px}
+  .fill-over{background-color:var(--pro);border-radius:4px 4px 0 0}
+  .col-cnt{font-weight:800;font-size:13px;line-height:1.1}
+  .col-cnt small{font-weight:700;color:var(--grey);font-size:9.5px}
+  .col-tick{height:15px;font-size:14px;line-height:1}
+  .col-tick .need{color:var(--grey);font-size:11px;font-weight:800}
+  .col-name{font-size:9px;font-weight:700;color:var(--grey);text-align:center;line-height:1.05}
+  /* ---- Buttons ---- */
+  .actions{display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+  button{font-family:inherit;cursor:pointer;border:none}
+  .btn{border-radius:14px;padding:11px 18px;font-weight:800;font-size:15px;
+    box-shadow:var(--shadow);transition:transform .08s}
+  .btn:active{transform:scale(.96)}
+  .btn-primary{background:var(--vit);color:#fff}
+  .btn-ghost{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+  .btn-hint{background:#FFF3D0;color:#8a6a00;border:1.5px solid #f2d98a}
+  /* ---- Tipp-Box ---- */
+  .hintbox{margin:12px 6px 0;background:#FFFBEF;border:1.5px solid #f2d98a;border-radius:16px;
+    padding:12px 14px;box-shadow:inset 0 1px 0 #fff;animation:pop .25s cubic-bezier(.2,1.3,.5,1)}
+  .hintbox .ht-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:3px}
+  .hintbox .ht-lab{font-size:11px;font-weight:800;color:#b78400;text-transform:uppercase;letter-spacing:.4px}
+  .hintbox .ht-cnt{font-size:11px;font-weight:700;color:var(--grey)}
+  .hintbox .ht-msg{font-size:14px;font-weight:700;line-height:1.4}
+  .hintbox .ht-why{display:inline-flex;align-items:center;gap:5px;margin-top:6px;font-size:12px;
+    font-weight:800;color:var(--vit-d);background:rgba(76,168,84,.14);border-radius:999px;padding:3px 10px}
+  .hintbox.done .ht-why{color:var(--vit-d);background:rgba(76,168,84,.14)}
+  /* ---- Heute gegessen ---- */
+  .eaten{margin-top:16px}
+  .eaten h2, .picker h2{font-size:15px;font-weight:800;margin:0 0 8px;display:flex;align-items:center;gap:6px}
+  .eaten-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:9px;min-height:20px}
+  .eaten-list:empty{display:block}
+  .eaten-list:empty::after{content:"Noch nichts gegessen – tippe unten auf ein Essen 👇";
+    color:var(--grey);font-size:13px}
+  .ecard{position:relative;background:var(--card);border:1.5px solid var(--line);border-radius:16px;
+    padding:12px 6px 8px;text-align:center;box-shadow:var(--shadow);display:flex;flex-direction:column;
+    align-items:center;gap:3px;min-height:112px;justify-content:space-between}
+  .ecard.treat{border-style:dashed}
+  /* Portions-Schalter auf den ausgewaehlten Mahlzeiten: halb / ganz / doppelt */
+  .ecard .qbtn{position:absolute;left:5px;top:5px;min-width:24px;height:20px;padding:0 5px;
+    border:1.5px solid var(--line);background:#fff;border-radius:999px;font-size:11px;font-weight:800;
+    line-height:1;color:var(--grey);cursor:pointer}
+  .ecard .qbtn:hover{border-color:var(--ink);color:var(--ink)}
+  .ecard.part{border-color:var(--ink)}
+  .ecard.part .qbtn{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .ecard .fe{font-size:30px;line-height:1}
+  .ecard .fn{font-size:11px;font-weight:700;line-height:1.15}
+  .fchips{display:flex;flex-wrap:wrap;gap:2px;justify-content:center}
+  .fchips i{width:11px;height:11px;border-radius:50%;display:inline-block}
+  .fchips .none{font-size:9px;color:var(--grey);font-style:italic}
+  .fkj{font-size:9.5px;font-weight:800;color:var(--grey)}
+  .ecard .x{position:absolute;top:4px;right:4px;width:20px;height:20px;border-radius:50%;
+    background:#f0f0f2;color:#888;display:grid;place-items:center;font-size:14px;font-weight:800;line-height:1;cursor:pointer;z-index:3}
+  .ecard .x:hover{background:var(--pro);color:#fff}
+  /* ---- Picker ---- */
+  .picker{margin-top:18px}
+  /* Suchfeld ueber den Reitern: sucht in allen Kategorien gleichzeitig */
+  .searchrow{position:relative;margin:0 0 8px}
+  .searchrow input{width:100%;box-sizing:border-box;border:1.5px solid var(--line);border-radius:999px;
+    background:#fff;padding:9px 34px 9px 34px;font:inherit;font-size:14px;color:var(--ink)}
+  .searchrow input:focus{outline:none;border-color:var(--ink)}
+  .searchrow .si{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:14px;opacity:.6;pointer-events:none}
+  .searchrow .sx{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:22px;height:22px;
+    border:0;border-radius:50%;background:var(--line);color:var(--ink);font-size:14px;line-height:1;cursor:pointer}
+  .searchrow .sx[hidden]{display:none}
+  .food .fmeal{position:absolute;top:5px;left:6px;font-size:12px;opacity:.75}
+  .noHits{grid-column:1/-1;color:var(--grey);font-size:13px;padding:6px 2px}
+  /* Baukasten: Zutaten sammeln und als eigene Mahlzeit uebernehmen */
+  .tab.build{border-style:dashed}
+  .buildbar{background:#fff;border:1.5px dashed var(--line);border-radius:14px;padding:9px 10px;margin-bottom:11px}
+  .buildbar[hidden]{display:none}
+  .bb-h{font-size:12px;font-weight:800;color:var(--grey);margin-bottom:6px}
+  .bb-chips{display:flex;flex-wrap:wrap;gap:6px;min-height:26px}
+  .bb-chip{display:inline-flex;align-items:center;gap:5px;background:var(--cream);border:1.5px solid var(--line);
+    border-radius:999px;padding:4px 6px 4px 9px;font-size:12.5px;font-weight:700}
+  .bb-chip b{font-weight:800}
+  .bb-chip .cx{border:0;background:var(--line);border-radius:50%;width:17px;height:17px;font-size:12px;line-height:1;cursor:pointer;color:var(--ink)}
+  .bb-empty{color:var(--grey);font-size:12.5px;padding:3px 2px}
+  .bb-sum{font-size:12px;color:var(--grey);margin-top:7px;line-height:1.5}
+  .bb-sum b{color:var(--ink)}
+  .bb-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .bb-row input{flex:1 1 150px;min-width:0;border:1.5px solid var(--line);border-radius:999px;padding:8px 12px;font:inherit;font-size:13.5px}
+  .bb-row input:focus{outline:none;border-color:var(--ink)}
+  .bb-row .btn{padding:8px 12px;font-size:13px}
+  .food .fp{font-size:9.5px;color:var(--grey);font-weight:700}
+  .tabs{display:flex;flex-wrap:wrap;gap:6px}
+  .tab{white-space:nowrap;border-radius:999px;padding:7px 11px;font-size:13px;font-weight:700;line-height:1;
+    background:#fff;border:1.5px solid var(--line);color:var(--grey);display:inline-flex;align-items:center;gap:5px}
+  .tab.ico{font-size:17px;padding:6px 9px}          /* nur-Icon-Reiter (nicht aktiv) */
+  .tab.active{background:var(--ink);color:#fff;border-color:var(--ink);font-size:13px;padding:7px 13px}
+  /* Panel verbindet die Karten sichtbar mit dem gewählten Reiter */
+  .mealpanel{margin-top:9px;background:#faf7ee;border:1.5px solid var(--line);border-radius:16px;padding:10px 11px 12px}
+  .mealpanel-head{display:flex;align-items:baseline;gap:7px;font-weight:800;font-size:14px;
+    padding:2px 2px 9px;border-bottom:1.5px solid var(--line);margin-bottom:11px}
+  .mealpanel-head .mp-count{font-weight:700;font-size:11.5px;color:var(--grey)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:9px}
+  .food{position:relative;background:var(--card);border:1.5px solid var(--line);border-radius:16px;
+    padding:12px 6px 8px;text-align:center;box-shadow:var(--shadow);transition:transform .08s;
+    display:flex;flex-direction:column;align-items:center;gap:3px;min-height:112px;justify-content:space-between}
+  .food:active{transform:scale(.94)}
+  .food .fe{font-size:30px;line-height:1}
+  .food .fn{font-size:11px;font-weight:700;line-height:1.15}
+  .food.treat{border-style:dashed}
+  /* ---- Tooltip / Infobox ---- */
+  #tip{position:fixed;z-index:80;max-width:260px;background:#22252a;color:#fff;border-radius:12px;
+    padding:10px 12px;font-size:12.5px;line-height:1.5;box-shadow:0 12px 34px rgba(0,0,0,.34);
+    opacity:0;transform:translateY(4px);pointer-events:none;transition:opacity .12s,transform .12s}
+  #tip.show{opacity:1;transform:none}
+  #tip .tip-h{font-weight:800;font-size:13.5px;margin-bottom:6px}
+  #tip .tip-r{display:flex;justify-content:space-between;gap:14px}
+  #tip .tip-r span{color:#aeb4bd}
+  #tip .tip-r b{font-weight:700;white-space:nowrap}
+  #tip .tip-note{margin-top:7px;padding-top:6px;border-top:1px solid rgba(255,255,255,.14);color:#cfd4db}
+  /* ---- Toast / feedback ---- */
+  #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(120px);
+    background:var(--ink);color:#fff;padding:11px 18px;border-radius:14px;font-weight:700;font-size:14px;
+    box-shadow:0 10px 30px rgba(0,0,0,.25);transition:transform .3s;z-index:50;max-width:88vw;text-align:center}
+  #toast.show{transform:translateX(-50%) translateY(0)}
+  /* ---- Win modal ---- */
+  .modal{position:fixed;inset:0;background:rgba(20,22,28,.55);display:none;place-items:center;z-index:60;padding:20px}
+  .modal.show{display:grid}
+  .modal-card{background:#fff;border-radius:24px;max-width:360px;width:100%;padding:26px 22px;text-align:center;
+    box-shadow:0 20px 60px rgba(0,0,0,.3);animation:pop .35s cubic-bezier(.2,1.3,.5,1)}
+  @keyframes pop{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+  .modal-card .big{font-size:56px;line-height:1}
+  .modal-card h3{margin:8px 0 4px;font-size:22px}
+  .modal-card p{margin:0 0 16px;color:var(--grey);font-size:14px}
+  /* ---- Legende (details) ---- */
+  .legend{margin-top:22px;background:#fff;border-radius:18px;box-shadow:var(--shadow);overflow:hidden}
+  .legend summary{cursor:pointer;padding:13px 16px;font-weight:800;font-size:15px;list-style:none;display:flex;align-items:center;gap:8px}
+  .legend summary::-webkit-details-marker{display:none}
+  .legend summary .arw{margin-left:auto;color:var(--grey);transition:.2s}
+  .legend[open] summary .arw{transform:rotate(90deg)}
+  .legend .body{padding:0 16px 14px}
+  .lrow{display:flex;gap:11px;padding:9px 0;border-top:1px solid var(--line)}
+  .lrow .lc{width:34px;height:34px;border-radius:50%;flex:0 0 auto;display:grid;place-items:center;font-size:16px;color:#fff}
+  .lrow b{display:block;font-size:14px}
+  .lrow span{font-size:12.5px;color:var(--grey)}
+  .foot{text-align:center;color:var(--grey);font-size:11.5px;margin-top:18px}
+  /* confetti */
+  .confetti{position:fixed;top:-30px;font-size:22px;z-index:65;pointer-events:none;animation:fall linear forwards}
+  @keyframes fall{to{transform:translateY(105vh) rotate(540deg);opacity:.9}}
+  /* ---- Druckansicht: nur #printArea drucken, App ausblenden ---- */
+  #printArea{display:none}
+  @media print{
+    @page{margin:12mm}
+    html,body{background:#fff !important}
+    .wrap,#tip,#toast,.modal{display:none !important}
+    #printArea{display:block !important;color:#000;
+      font-family:-apple-system,"Segoe UI",Arial,sans-serif}
+    #printArea h1{font-size:20px;margin:0}
+    #printArea .pmeta{color:#333;font-size:12px;margin:3px 0 14px}
+    #printArea .pempty{color:#555;font-size:13px}
+    #printArea table{width:100%;border-collapse:collapse;font-size:12px}
+    #printArea th,#printArea td{border:1px solid #999;padding:5px 7px;text-align:right}
+    #printArea th:first-child,#printArea td:first-child{text-align:left}
+    #printArea thead th{background:#eee !important;font-size:10.5px;line-height:1.15;
+      -webkit-print-color-adjust:exact;print-color-adjust:exact}
+    #printArea tbody tr:nth-child(even) td{background:#f7f7f7 !important;
+      -webkit-print-color-adjust:exact;print-color-adjust:exact}
+    #printArea tfoot .sum td{font-weight:800;border-top:2px solid #333;background:#ececec !important;
+      -webkit-print-color-adjust:exact;print-color-adjust:exact}
+    #printArea tfoot .goal td{font-style:italic;color:#333;font-size:11px}
+    #printArea .pfoot{margin-top:12px;color:#666;font-size:10px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="hbar">
+      <h1>🍴 Der Ernährungs-Teller</h1>
+      <div class="points">⭐ Gesamt: <span id="pts">0</span></div>
+    </div>
+    <p>Stell dir einen ganzen Tag zusammen. Fahre mit der Maus über ein Essen oder eine Säule für die genauen Nährwerte.</p>
+  </header>
+
+  <div class="layout">
+    <section class="col-menu">
+      <div class="picker">
+        <h2>📋 Speisekarte</h2>
+        <div class="searchrow">
+          <span class="si">🔎</span>
+          <input id="search" type="search" autocomplete="off" placeholder="Speise suchen, z. B. Brot oder Apfel">
+          <button class="sx" id="searchClear" hidden title="Suche löschen" aria-label="Suche löschen">×</button>
+        </div>
+        <div class="tabs" id="tabs"></div>
+        <div class="mealpanel">
+          <div class="mealpanel-head" id="gridHead"></div>
+          <div class="buildbar" id="buildBar" hidden>
+            <div class="bb-h">🧩 Dein Gericht</div>
+            <div class="bb-chips" id="bbChips"></div>
+            <div class="bb-sum" id="bbSum"></div>
+            <div class="bb-row">
+              <input id="bbName" type="text" autocomplete="off" placeholder="Name, z. B. Schinkenbrot">
+              <button class="btn btn-primary" id="bbAdd">🍽️ Aufs Essen legen</button>
+              <button class="btn btn-ghost" id="bbClear">Leeren</button>
+            </div>
+          </div>
+          <div class="grid" id="grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="col-eaten">
+      <div class="eaten">
+        <h2>🍽️ Ausgewählte Mahlzeiten</h2>
+        <div class="eaten-list" id="eatenList"></div>
+      </div>
+    </section>
+
+    <aside class="col-day">
+      <div class="plate-card">
+        <h2 class="sec-h">📊 Dein Tag <span id="liveScore" class="livescore">0 Pkt</span></h2>
+        <div class="ebar" id="ebar">
+          <div class="ebar-top"><span class="lab">⚡ Energie</span><b><span id="eNow">0</span> / <span id="eGoal">7500</span> kJ</b></div>
+          <div class="ewell" id="ewrap"><div class="eband" id="eband"></div><div class="eband inner" id="ebandOpt"></div><div class="efill" id="eFill"></div></div>
+        </div>
+        <div class="tetris" id="columns"></div>
+        <div class="actions">
+          <button class="btn btn-primary" id="finishBtn">✅ Tag abschließen</button>
+          <button class="btn btn-hint" id="hintBtn">💡 Tipp</button>
+          <button class="btn btn-ghost" id="printBtn">🖨️ Drucken</button>
+          <button class="btn btn-ghost" id="resetBtn">🔄 Neuer Tag</button>
+        </div>
+        <div class="hintbox" id="hintBox" hidden></div>
+      </div>
+    </aside>
+  </div>
+
+  <details class="legend">
+    <summary>❓ Die Nährstoffe erklärt <span class="arw">›</span></summary>
+    <div class="body" id="legendBody"></div>
+  </details>
+
+  <div class="foot">Der Ernährungs-Teller · Das Nährstoff-Spiel für die ganze Familie</div>
+</div>
+
+<div id="printArea"></div>
+
+<div id="tip"></div>
+<div id="toast"></div>
+<div class="modal" id="modal">
+  <div class="modal-card">
+    <div class="big" id="modalBig">🏆</div>
+    <h3 id="modalTitle">Ausgewogener Tag!</h3>
+    <p id="modalText"></p>
+    <button class="btn btn-primary" id="modalBtn">Weiter</button>
+  </div>
+</div>
+
+<script>
+// ---- Nährstoff-Gruppen: echte Tages-Zielwerte (Grundschulkind, aktiv) ----
+// f = Feldname im Essens-Datensatz, kind: "range" (Zielbereich), "min" (mind.), "max" (höchstens)
+const NUTRIENTS = {
+// min/max = äußerer (akzeptabler) Bereich, optMin/optMax = innerer (optimaler) Bereich
+  kh:  {name:"Kohlenhydrate", short:"KH",     sub:"Energie zum Toben", emo:"🍞", raw:"#F5BD0D", f:"kh",  unit:"g",  min:170, max:290, optMin:205, optMax:255, scale:340, dec:0, kind:"range"},
+  pro: {name:"Proteine",      short:"Protein",sub:"Muskel-Bausteine",  emo:"💪", raw:"#E64D38", f:"pro", unit:"g",  min:30,  max:70,  optMin:40,  optMax:58,  scale:88,  dec:0, kind:"range"},
+  fett:{name:"Fette",         short:"Fett",   sub:"Schutz & Gehirn",   emo:"🛡️", raw:"#3D85C7", f:"fe",  unit:"g",  min:45,  max:85,  optMin:55,  optMax:72,  scale:100, dec:0, kind:"range"},
+  bal: {name:"Ballaststoffe", short:"Ballast",sub:"Magen-Aufräumer",   emo:"🧹", raw:"#A87342", f:"ba",  unit:"g",  min:15,  max:32,  optMin:20,  optMax:28,  scale:38,  dec:0, kind:"range"},
+  vit: {name:"Vitamine",      short:"Vit. C", sub:"Immun-Polizei",     emo:"⭐", raw:"#4CA854", f:"vc",  unit:"mg", min:45,  max:9999,optMin:70,  optMax:9999,scale:150, dec:0, kind:"min"},
+  salz:{name:"Salz",          short:"Salz",   sub:"sparsam bleiben!",  emo:"🧂", raw:"#8A9199", f:"sa",  unit:"g",  min:0,   max:6,   optMin:0,   optMax:4,   scale:7,   dec:1, kind:"max"},
+};
+const ORDER = ["kh","pro","fett","bal","vit","salz"];
+const ENERGY = {min:6200, max:9000, optMin:6900, optMax:8200, target:7500, scale:9600, kind:"range"};
+
+const MEALS = [
+  {id:"fruehstueck", icon:"🥣", name:"Frühstück"},
+  {id:"brotzeit",    icon:"🥨", name:"Brotzeit"},
+  {id:"mittag",      icon:"🍝", name:"Mittag"},
+  {id:"nachmittag",  icon:"🍓", name:"Nachmittag"},
+  {id:"abend",       icon:"🍞", name:"Abendbrot"},
+  {id:"getraenk",    icon:"🥛", name:"Getränke"},
+  {id:"suess",       icon:"🍬", name:"Naschen"},
+];
+
+// nu = Nährwerte pro Portion: e=Energie kJ, kh/pro/fe/ba = Gramm, vc = Vitamin C mg, sa = Salz g
+const FOODS = [
+  // Frühstück
+  {n:"Müsli mit Milch",e:"🥣",m:"fruehstueck",nu:{e:1050,kh:40,pro:11,fe:8,ba:5,vc:2,sa:0.3}},
+  {n:"Cornflakes mit Milch",e:"🥣",m:"fruehstueck",nu:{e:900,kh:42,pro:8,fe:4,ba:2,vc:6,sa:0.6}},
+  {n:"Haferbrei mit Apfel",e:"🍲",m:"fruehstueck",nu:{e:950,kh:38,pro:9,fe:7,ba:6,vc:5,sa:0.2}},
+  {n:"Rührei",e:"🍳",m:"fruehstueck",nu:{e:820,kh:2,pro:14,fe:16,ba:0,vc:0,sa:0.9}},
+  {n:"Marmeladenbrötchen",e:"🥯",m:"fruehstueck",nu:{e:1000,kh:46,pro:6,fe:6,ba:3,vc:2,sa:0.8}},
+  {n:"Nutellabrot",e:"🍞",m:"fruehstueck",nu:{e:1150,kh:44,pro:7,fe:12,ba:3,vc:0,sa:0.5}},
+  {n:"Käsebrötchen",e:"🧀",m:"fruehstueck",nu:{e:1150,kh:38,pro:13,fe:14,ba:2,vc:0,sa:1.3}},
+  {n:"Joghurt mit Beeren",e:"🫐",m:"fruehstueck",nu:{e:620,kh:20,pro:8,fe:5,ba:3,vc:18,sa:0.2}},
+  {n:"Pfannkuchen",e:"🥞",m:"fruehstueck",nu:{e:1200,kh:46,pro:12,fe:14,ba:2,vc:1,sa:0.9}},
+  {n:"Vollkorntoast mit Ei",e:"🍞",m:"fruehstueck",nu:{e:950,kh:28,pro:14,fe:10,ba:5,vc:0,sa:1.1}},
+  // Brotzeit
+  {n:"Käsebrot",e:"🧀",m:"brotzeit",nu:{e:1050,kh:34,pro:12,fe:14,ba:3,vc:0,sa:1.4}},
+  {n:"Wurstbrot",e:"🥪",m:"brotzeit",nu:{e:1100,kh:32,pro:14,fe:16,ba:3,vc:0,sa:1.8}},
+  {n:"Brezel",e:"🥨",m:"brotzeit",nu:{e:900,kh:44,pro:7,fe:3,ba:3,vc:0,sa:1.6}},
+  {n:"Apfelstücke",e:"🍏",m:"brotzeit",nu:{e:250,kh:14,pro:0.3,fe:0.2,ba:3,vc:8,sa:0}},
+  {n:"Snack-Gurken",e:"🥒",m:"brotzeit",nu:{e:60,kh:2,pro:0.7,fe:0.1,ba:1,vc:5,sa:0}},
+  {n:"Cherry-Tomaten",e:"🍅",m:"brotzeit",nu:{e:90,kh:4,pro:1,fe:0.3,ba:2,vc:18,sa:0}},
+  {n:"Karottensticks",e:"🥕",m:"brotzeit",nu:{e:130,kh:7,pro:0.8,fe:0.2,ba:3,vc:6,sa:0.1}},
+  {n:"Paprikastreifen",e:"🫑",m:"brotzeit",nu:{e:110,kh:5,pro:1,fe:0.3,ba:2,vc:90,sa:0}},
+  {n:"Käsewürfel",e:"🧀",m:"brotzeit",nu:{e:600,kh:0.5,pro:10,fe:12,ba:0,vc:0,sa:1.0}},
+  {n:"Reiswaffel",e:"🍙",m:"brotzeit",nu:{e:350,kh:18,pro:1.5,fe:0.5,ba:1,vc:0,sa:0.2}},
+  {n:"Vollkorn-Cracker",e:"🍘",m:"brotzeit",nu:{e:400,kh:16,pro:3,fe:3,ba:3,vc:0,sa:0.5}},
+  // Mittag
+  {n:"Spaghetti Bolognese",e:"🍝",m:"mittag",nu:{e:2100,kh:65,pro:24,fe:18,ba:6,vc:12,sa:1.6}},
+  {n:"Nudeln mit Tomatensauce",e:"🍝",m:"mittag",nu:{e:1700,kh:70,pro:14,fe:8,ba:7,vc:15,sa:1.2}},
+  {n:"Pizza Margherita",e:"🍕",m:"mittag",nu:{e:2000,kh:62,pro:22,fe:20,ba:4,vc:6,sa:2.4}},
+  {n:"Reis mit Gemüse",e:"🍚",m:"mittag",nu:{e:1400,kh:58,pro:8,fe:6,ba:5,vc:25,sa:0.8}},
+  {n:"Fischstäbchen & Kartoffeln",e:"🐟",m:"mittag",nu:{e:1800,kh:55,pro:20,fe:18,ba:5,vc:15,sa:1.5}},
+  {n:"Hähnchen mit Reis",e:"🍗",m:"mittag",nu:{e:1900,kh:60,pro:32,fe:14,ba:3,vc:2,sa:1.2}},
+  {n:"Linsensuppe",e:"🍲",m:"mittag",nu:{e:1200,kh:35,pro:16,fe:6,ba:12,vc:8,sa:1.5}},
+  {n:"Kartoffelpüree",e:"🥔",m:"mittag",nu:{e:1100,kh:38,pro:6,fe:10,ba:4,vc:15,sa:0.9}},
+  {n:"Gemüse-Curry",e:"🍛",m:"mittag",nu:{e:1600,kh:50,pro:10,fe:14,ba:9,vc:40,sa:1.3}},
+  {n:"Käsespätzle",e:"🧀",m:"mittag",nu:{e:2200,kh:65,pro:24,fe:26,ba:4,vc:2,sa:2.0}},
+  {n:"Wrap mit Hähnchen",e:"🌯",m:"mittag",nu:{e:1700,kh:48,pro:26,fe:16,ba:5,vc:12,sa:1.6}},
+  {n:"Brokkoli",e:"🥦",m:"mittag",nu:{e:200,kh:6,pro:5,fe:0.6,ba:5,vc:90,sa:0.1}},
+  // Nachmittag
+  {n:"Fruchtjoghurt",e:"🍨",m:"nachmittag",nu:{e:600,kh:24,pro:6,fe:4,ba:0.5,vc:4,sa:0.2}},
+  {n:"Wassermelone",e:"🍉",m:"nachmittag",nu:{e:250,kh:14,pro:1,fe:0.3,ba:1,vc:12,sa:0}},
+  {n:"Quark mit Früchten",e:"🍮",m:"nachmittag",nu:{e:550,kh:18,pro:14,fe:5,ba:1,vc:12,sa:0.1}},
+  {n:"Banane",e:"🍌",m:"nachmittag",nu:{e:400,kh:23,pro:1.2,fe:0.3,ba:3,vc:10,sa:0}},
+  {n:"Apfel",e:"🍎",m:"nachmittag",nu:{e:280,kh:16,pro:0.4,fe:0.2,ba:3,vc:8,sa:0}},
+  {n:"Weintrauben",e:"🍇",m:"nachmittag",nu:{e:340,kh:20,pro:0.7,fe:0.3,ba:1.5,vc:6,sa:0}},
+  {n:"Erdbeeren",e:"🍓",m:"nachmittag",nu:{e:170,kh:8,pro:1,fe:0.4,ba:2,vc:80,sa:0}},
+  {n:"Orange",e:"🍊",m:"nachmittag",nu:{e:250,kh:14,pro:1.4,fe:0.2,ba:3,vc:70,sa:0}},
+  {n:"Birne",e:"🍐",m:"nachmittag",nu:{e:280,kh:17,pro:0.5,fe:0.2,ba:4,vc:6,sa:0}},
+  {n:"Handvoll Nüsse",e:"🥜",m:"nachmittag",nu:{e:1000,kh:6,pro:6,fe:22,ba:4,vc:1,sa:0}},
+  {n:"Beeren-Mix",e:"🫐",m:"nachmittag",nu:{e:200,kh:10,pro:1.2,fe:0.5,ba:4,vc:40,sa:0}},
+  // Abend
+  {n:"Vollkornbrot mit Käse",e:"🍞",m:"abend",nu:{e:1150,kh:36,pro:14,fe:14,ba:6,vc:0,sa:1.5}},
+  {n:"Butterbrot",e:"🍞",m:"abend",nu:{e:900,kh:32,pro:6,fe:12,ba:3,vc:0,sa:1.0}},
+  {n:"Gekochtes Ei",e:"🥚",m:"abend",nu:{e:320,kh:0.5,pro:8,fe:6,ba:0,vc:0,sa:0.4}},
+  {n:"Tomate-Mozzarella",e:"🍅",m:"abend",nu:{e:900,kh:6,pro:14,fe:16,ba:2,vc:20,sa:0.9}},
+  {n:"Gemüsesuppe",e:"🍲",m:"abend",nu:{e:600,kh:18,pro:5,fe:3,ba:5,vc:30,sa:1.2}},
+  {n:"Rohkostteller",e:"🥗",m:"abend",nu:{e:250,kh:12,pro:3,fe:1,ba:6,vc:70,sa:0.1}},
+  {n:"Avocadobrot",e:"🥑",m:"abend",nu:{e:1200,kh:30,pro:8,fe:22,ba:8,vc:12,sa:1.0}},
+  {n:"Salatteller",e:"🥗",m:"abend",nu:{e:500,kh:12,pro:5,fe:6,ba:6,vc:45,sa:0.6}},
+  {n:"Oma-Salat",e:"🥗",m:"abend",nu:{e:450,kh:4,pro:1.5,fe:9,ba:1.5,vc:45,sa:0.8}},
+  // Getränke
+  {n:"Wasser",e:"💧",m:"getraenk",nu:{e:0,kh:0,pro:0,fe:0,ba:0,vc:0,sa:0}},
+  {n:"Glas Milch",e:"🥛",m:"getraenk",nu:{e:550,kh:10,pro:7,fe:7,ba:0,vc:2,sa:0.2}},
+  {n:"Apfelschorle",e:"🧃",m:"getraenk",nu:{e:350,kh:20,pro:0,fe:0,ba:0,vc:2,sa:0}},
+  {n:"Kakao",e:"🥛",m:"getraenk",nu:{e:650,kh:24,pro:8,fe:8,ba:1,vc:2,sa:0.3}},
+  {n:"Orangensaft",e:"🍊",m:"getraenk",nu:{e:400,kh:22,pro:1.5,fe:0.3,ba:0.5,vc:80,sa:0}},
+  {n:"Smoothie",e:"🥤",m:"getraenk",nu:{e:600,kh:30,pro:2,fe:0.5,ba:4,vc:60,sa:0}},
+  // Naschen (Treats)
+  {n:"Müsliriegel",e:"🍫",m:"suess",nu:{e:600,kh:22,pro:2,fe:5,ba:2,vc:0,sa:0.2},treat:true},
+  {n:"Schokoriegel",e:"🍫",m:"suess",nu:{e:1000,kh:30,pro:3,fe:13,ba:1.5,vc:0,sa:0.2},treat:true},
+  {n:"Gummibärchen",e:"🐻",m:"suess",nu:{e:600,kh:35,pro:3,fe:0,ba:0,vc:0,sa:0.1},treat:true},
+  {n:"Pommes frites",e:"🍟",m:"suess",nu:{e:1300,kh:42,pro:5,fe:16,ba:5,vc:12,sa:1.2},treat:true},
+  {n:"Eis",e:"🍦",m:"suess",nu:{e:800,kh:26,pro:4,fe:11,ba:0.5,vc:1,sa:0.2},treat:true},
+  {n:"Kekse",e:"🍪",m:"suess",nu:{e:900,kh:30,pro:3,fe:10,ba:1,vc:0,sa:0.4},treat:true},
+  {n:"Popcorn",e:"🍿",m:"suess",nu:{e:600,kh:20,pro:3,fe:6,ba:4,vc:0,sa:0.6},treat:true},
+  {n:"Cola",e:"🥤",m:"suess",nu:{e:450,kh:27,pro:0,fe:0,ba:0,vc:0,sa:0},treat:true},
+  {n:"Donut",e:"🍩",m:"suess",nu:{e:1300,kh:40,pro:5,fe:16,ba:1.5,vc:0,sa:0.6},treat:true},
+  // --- Nachschub ---
+  {n:"Haferflocken mit Milch",e:"🥣",m:"fruehstueck",nu:{e:950,kh:36,pro:11,fe:9,ba:6,vc:2,sa:0.2}},
+  {n:"Kindermüsli mit Milch",e:"🥣",m:"fruehstueck",nu:{e:1050,kh:44,pro:9,fe:8,ba:3,vc:8,sa:0.5}},
+  {n:"Schokomüsli mit Milch",e:"🍫",m:"fruehstueck",nu:{e:1150,kh:46,pro:9,fe:10,ba:3,vc:2,sa:0.4},treat:true},
+  {n:"Naturjoghurt",e:"🥛",m:"fruehstueck",nu:{e:450,kh:8,pro:9,fe:6,ba:0,vc:1,sa:0.2}},
+  {n:"Marmeladenbrot",e:"🍞",m:"fruehstueck",nu:{e:950,kh:44,pro:6,fe:5,ba:3,vc:2,sa:0.7}},
+  {n:"Toastbrot mit Butter",e:"🍞",m:"fruehstueck",nu:{e:750,kh:28,pro:5,fe:8,ba:2,vc:0,sa:0.9}},
+  {n:"Brötchen mit Butter",e:"🥖",m:"fruehstueck",nu:{e:850,kh:34,pro:7,fe:9,ba:2,vc:0,sa:1.0}},
+  {n:"Knäckebrot",e:"🍘",m:"brotzeit",nu:{e:300,kh:14,pro:2.5,fe:1,ba:4,vc:0,sa:0.4}},
+  {n:"Kräuterbaguette",e:"🥖",m:"brotzeit",nu:{e:1100,kh:40,pro:8,fe:12,ba:3,vc:0,sa:1.4}},
+  {n:"Kartoffelbrei mit Fischstäbchen",e:"🐟",m:"mittag",nu:{e:1700,kh:52,pro:20,fe:16,ba:5,vc:15,sa:1.6}},
+  {n:"Kartoffelwedges",e:"🥔",m:"mittag",nu:{e:1200,kh:44,pro:5,fe:12,ba:5,vc:15,sa:1.0}},
+  {n:"Flammkuchen",e:"🍕",m:"mittag",nu:{e:1800,kh:50,pro:14,fe:20,ba:3,vc:4,sa:2.2}},
+  {n:"Sushi",e:"🍣",m:"mittag",nu:{e:1300,kh:55,pro:16,fe:5,ba:3,vc:6,sa:2.0}},
+  {n:"6 Maki Lachs",e:"🍣",m:"mittag",nu:{e:850,kh:32,pro:8,fe:3,ba:1,vc:0,sa:0.5}},
+  {n:"6 Maki Thunfisch",e:"🍣",m:"mittag",nu:{e:750,kh:30,pro:8,fe:1.5,ba:1,vc:0,sa:0.5}},
+  {n:"6 Maki Gurke",e:"🍣",m:"mittag",nu:{e:600,kh:30,pro:3,fe:0.5,ba:1.5,vc:3,sa:0.4}},
+  {n:"6 California Inside Out",e:"🍣",m:"mittag",nu:{e:1000,kh:34,pro:7,fe:7,ba:2,vc:2,sa:0.9}},
+  {n:"Edamame",e:"🫛",m:"mittag",nu:{e:500,kh:7,pro:11,fe:4,ba:5,vc:6,sa:0.6}},
+  {n:"Miso-Suppe",e:"🥣",m:"mittag",nu:{e:180,kh:3,pro:2,fe:1.5,ba:1,vc:1,sa:1.8}},
+  {n:"Glückskekse",e:"🥠",m:"mittag",nu:{e:250,kh:13,pro:0.5,fe:0.5,ba:0.2,vc:0,sa:0.1},treat:true},
+  {n:"Gemüse-Wrap",e:"🌯",m:"mittag",nu:{e:1400,kh:46,pro:10,fe:12,ba:6,vc:40,sa:1.3}},
+  {n:"Burger mit Pommes",e:"🍔",m:"mittag",nu:{e:2800,kh:78,pro:30,fe:34,ba:7,vc:12,sa:3.2},treat:true},
+  {n:"Chicken Nuggets mit Pommes",e:"🍗",m:"mittag",nu:{e:2500,kh:70,pro:24,fe:30,ba:6,vc:10,sa:2.6},treat:true},
+  {n:"Waffeln",e:"🧇",m:"nachmittag",nu:{e:1200,kh:44,pro:8,fe:14,ba:1.5,vc:2,sa:0.8},treat:true},
+  {n:"Tee (ungesüßt)",e:"🍵",m:"getraenk",nu:{e:5,kh:0,pro:0,fe:0,ba:0,vc:0,sa:0}},
+  {n:"Apfelsaft",e:"🧃",m:"getraenk",nu:{e:450,kh:26,pro:0.3,fe:0,ba:0.5,vc:3,sa:0}},
+  {n:"Bananenmilchshake",e:"🥤",m:"getraenk",nu:{e:800,kh:30,pro:8,fe:8,ba:2,vc:8,sa:0.2}},
+  {n:"Schorle aus Sirup",e:"🥤",m:"getraenk",nu:{e:400,kh:24,pro:0,fe:0,ba:0,vc:1,sa:0},treat:true},
+  {n:"Pommes mit Ketchup",e:"🍟",m:"suess",nu:{e:1400,kh:48,pro:5,fe:16,ba:5,vc:14,sa:1.6},treat:true},
+  {n:"Pommes mit Mayo",e:"🍟",m:"suess",nu:{e:1700,kh:42,pro:5,fe:26,ba:5,vc:10,sa:1.4},treat:true},
+  {n:"Marshmallows",e:"🍡",m:"suess",nu:{e:600,kh:36,pro:1.5,fe:0,ba:0,vc:0,sa:0.1},treat:true},
+  // --- deutsch / bayrisch ---
+  {n:"Wiener Würstchen",e:"🌭",m:"brotzeit",nu:{e:900,kh:1,pro:12,fe:20,ba:0,vc:0,sa:2.0}},
+  {n:"Weißwurst",e:"🌭",m:"brotzeit",nu:{e:1100,kh:2,pro:12,fe:24,ba:0,vc:0,sa:1.8}},
+  {n:"Obatzda mit Brezn",e:"🧀",m:"brotzeit",nu:{e:1600,kh:44,pro:16,fe:24,ba:3,vc:2,sa:2.6}},
+  {n:"Gurkensalat",e:"🥒",m:"brotzeit",nu:{e:200,kh:6,pro:1.5,fe:0.5,ba:1.5,vc:8,sa:0.8}},
+  {n:"Kirschen",e:"🍒",m:"nachmittag",nu:{e:280,kh:16,pro:1.2,fe:0.3,ba:2,vc:12,sa:0}},
+  {n:"Zwetschgen",e:"🍑",m:"nachmittag",nu:{e:250,kh:14,pro:0.8,fe:0.2,ba:2,vc:6,sa:0}},
+  {n:"Grüner Salat",e:"🥬",m:"abend",nu:{e:120,kh:3,pro:1.5,fe:0.5,ba:2,vc:20,sa:0.3}},
+  {n:"Tomatensalat",e:"🍅",m:"abend",nu:{e:300,kh:6,pro:1.5,fe:4,ba:2,vc:25,sa:0.6}},
+  {n:"Leberkäs-Semmel",e:"🥪",m:"mittag",nu:{e:1800,kh:40,pro:20,fe:28,ba:2,vc:0,sa:3.0},treat:true},
+  {n:"Fleischpflanzerl",e:"🍖",m:"mittag",nu:{e:1100,kh:6,pro:22,fe:18,ba:1,vc:2,sa:1.4}},
+  {n:"Bratwurst mit Sauerkraut",e:"🌭",m:"mittag",nu:{e:1500,kh:8,pro:18,fe:28,ba:5,vc:20,sa:2.8}},
+  {n:"Kartoffelsalat",e:"🥔",m:"mittag",nu:{e:1100,kh:36,pro:5,fe:10,ba:4,vc:15,sa:1.2}},
+  {n:"Kaiserschmarrn",e:"🥞",m:"mittag",nu:{e:1900,kh:60,pro:14,fe:18,ba:2,vc:2,sa:0.8},treat:true},
+  {n:"Maoam",e:"🍬",m:"suess",nu:{e:550,kh:32,pro:0,fe:2,ba:0,vc:0,sa:0.1},treat:true},
+  {n:"Chips",e:"🍟",m:"suess",nu:{e:1300,kh:28,pro:3,fe:20,ba:3,vc:8,sa:1.0},treat:true},
+  {n:"Apfelstrudel",e:"🥧",m:"suess",nu:{e:1200,kh:44,pro:4,fe:12,ba:3,vc:6,sa:0.4},treat:true},
+  {n:"Lebkuchen",e:"🍪",m:"suess",nu:{e:1000,kh:44,pro:4,fe:8,ba:2,vc:0,sa:0.3},treat:true},
+  // --- Nachschub 2: mehr deutsch & international ---
+  // Frühstück
+  {n:"Croissant",e:"🥐",m:"fruehstueck",nu:{e:1150,kh:38,pro:6,fe:16,ba:2,vc:0,sa:0.9}},
+  {n:"Schoko-Croissant",e:"🥐",m:"fruehstueck",nu:{e:1400,kh:44,pro:7,fe:20,ba:2,vc:0,sa:0.8},treat:true},
+  {n:"Bagel mit Frischkäse",e:"🥯",m:"fruehstueck",nu:{e:1300,kh:52,pro:12,fe:12,ba:3,vc:0,sa:1.4}},
+  {n:"Porridge mit Banane",e:"🥣",m:"fruehstueck",nu:{e:1000,kh:40,pro:10,fe:8,ba:6,vc:6,sa:0.2}},
+  {n:"Açaí-Bowl",e:"🍧",m:"fruehstueck",nu:{e:1100,kh:44,pro:6,fe:10,ba:8,vc:30,sa:0.1}},
+  {n:"Milchreis mit Zimt",e:"🍚",m:"fruehstueck",nu:{e:1100,kh:46,pro:9,fe:8,ba:1,vc:0,sa:0.2}},
+  {n:"Grießbrei",e:"🥣",m:"fruehstueck",nu:{e:900,kh:38,pro:9,fe:7,ba:1,vc:1,sa:0.3}},
+  {n:"Spiegelei auf Brot",e:"🍳",m:"fruehstueck",nu:{e:900,kh:28,pro:12,fe:14,ba:3,vc:0,sa:1.0}},
+  {n:"Baked Beans auf Toast",e:"🫘",m:"fruehstueck",nu:{e:1100,kh:44,pro:14,fe:8,ba:10,vc:6,sa:1.6}},
+  {n:"Obstsalat",e:"🥗",m:"fruehstueck",nu:{e:350,kh:20,pro:1.5,fe:0.5,ba:4,vc:50,sa:0}},
+  // Brotzeit
+  {n:"Salzstangen",e:"🥨",m:"brotzeit",nu:{e:500,kh:26,pro:3,fe:1,ba:1.5,vc:0,sa:1.4},treat:true},
+  {n:"Studentenfutter",e:"🥜",m:"brotzeit",nu:{e:1050,kh:20,pro:7,fe:18,ba:4,vc:1,sa:0}},
+  {n:"Oliven",e:"🫒",m:"brotzeit",nu:{e:500,kh:1,pro:1,fe:12,ba:3,vc:0,sa:2.2}},
+  {n:"Datteln",e:"🌴",m:"brotzeit",nu:{e:600,kh:36,pro:1.5,fe:0.2,ba:4,vc:0,sa:0}},
+  {n:"Trockenaprikosen",e:"🍑",m:"brotzeit",nu:{e:500,kh:28,pro:2,fe:0.4,ba:5,vc:2,sa:0}},
+  {n:"Hummus mit Fladenbrot",e:"🫓",m:"brotzeit",nu:{e:1300,kh:44,pro:12,fe:16,ba:8,vc:2,sa:1.4}},
+  {n:"Laugenstange",e:"🥨",m:"brotzeit",nu:{e:850,kh:42,pro:7,fe:3,ba:2.5,vc:0,sa:1.5}},
+  {n:"Mozzarella-Sticks",e:"🧀",m:"brotzeit",nu:{e:900,kh:18,pro:12,fe:16,ba:1,vc:0,sa:1.4},treat:true},
+  {n:"Maiskolben",e:"🌽",m:"brotzeit",nu:{e:600,kh:26,pro:5,fe:6,ba:4,vc:8,sa:0.4}},
+  {n:"Käsecracker",e:"🧀",m:"brotzeit",nu:{e:700,kh:20,pro:6,fe:10,ba:1,vc:0,sa:1.2},treat:true},
+  // Mittag – deutsch
+  {n:"Schnitzel mit Pommes",e:"🍖",m:"mittag",nu:{e:2600,kh:70,pro:34,fe:32,ba:5,vc:12,sa:2.4}},
+  {n:"Currywurst mit Pommes",e:"🌭",m:"mittag",nu:{e:2600,kh:70,pro:20,fe:38,ba:6,vc:14,sa:3.0},treat:true},
+  {n:"Gulasch mit Knödel",e:"🍲",m:"mittag",nu:{e:2100,kh:52,pro:28,fe:24,ba:4,vc:8,sa:2.0}},
+  {n:"Rinderroulade",e:"🍖",m:"mittag",nu:{e:1600,kh:8,pro:30,fe:26,ba:2,vc:4,sa:1.6}},
+  {n:"Semmelknödel mit Soße",e:"🥟",m:"mittag",nu:{e:1400,kh:52,pro:12,fe:14,ba:4,vc:2,sa:1.4}},
+  {n:"Maultaschen",e:"🥟",m:"mittag",nu:{e:1700,kh:44,pro:20,fe:20,ba:3,vc:4,sa:2.0}},
+  {n:"Kartoffelpuffer mit Apfelmus",e:"🥔",m:"mittag",nu:{e:1700,kh:56,pro:8,fe:20,ba:5,vc:12,sa:1.2},treat:true},
+  {n:"Nudelauflauf",e:"🧀",m:"mittag",nu:{e:2100,kh:60,pro:22,fe:24,ba:4,vc:6,sa:1.8}},
+  {n:"Grünkohl mit Kartoffeln",e:"🥬",m:"mittag",nu:{e:1600,kh:36,pro:16,fe:22,ba:8,vc:80,sa:2.0}},
+  {n:"Spargel mit Kartoffeln",e:"🥬",m:"mittag",nu:{e:1500,kh:34,pro:10,fe:22,ba:5,vc:30,sa:1.2}},
+  // Mittag – international
+  {n:"Lasagne",e:"🍝",m:"mittag",nu:{e:2200,kh:56,pro:24,fe:26,ba:5,vc:10,sa:2.0}},
+  {n:"Tortellini mit Sahne",e:"🍝",m:"mittag",nu:{e:2000,kh:58,pro:18,fe:22,ba:3,vc:2,sa:1.8}},
+  {n:"Gnocchi",e:"🥔",m:"mittag",nu:{e:1700,kh:62,pro:12,fe:14,ba:4,vc:8,sa:1.4}},
+  {n:"Risotto",e:"🍚",m:"mittag",nu:{e:1900,kh:60,pro:12,fe:16,ba:3,vc:4,sa:1.6}},
+  {n:"Döner Kebab",e:"🥙",m:"mittag",nu:{e:2400,kh:60,pro:34,fe:26,ba:6,vc:20,sa:3.0}},
+  {n:"Falafel im Fladen",e:"🧆",m:"mittag",nu:{e:1900,kh:56,pro:16,fe:22,ba:9,vc:10,sa:1.8}},
+  {n:"Lahmacun",e:"🫓",m:"mittag",nu:{e:1600,kh:52,pro:18,fe:14,ba:5,vc:12,sa:1.9}},
+  {n:"Gyros mit Reis",e:"🍖",m:"mittag",nu:{e:2100,kh:52,pro:30,fe:24,ba:3,vc:8,sa:2.2}},
+  {n:"Paella",e:"🥘",m:"mittag",nu:{e:1800,kh:56,pro:22,fe:16,ba:4,vc:20,sa:2.0}},
+  {n:"Tortilla Española",e:"🍳",m:"mittag",nu:{e:1300,kh:30,pro:14,fe:18,ba:3,vc:12,sa:1.0}},
+  {n:"Tacos (2 St.)",e:"🌮",m:"mittag",nu:{e:1600,kh:44,pro:20,fe:20,ba:6,vc:14,sa:1.8}},
+  {n:"Burrito",e:"🌯",m:"mittag",nu:{e:2300,kh:66,pro:24,fe:24,ba:9,vc:16,sa:2.4}},
+  {n:"Chili con Carne",e:"🌶️",m:"mittag",nu:{e:1700,kh:38,pro:26,fe:18,ba:10,vc:20,sa:1.8}},
+  {n:"Ramen",e:"🍜",m:"mittag",nu:{e:2000,kh:64,pro:24,fe:20,ba:4,vc:6,sa:3.2}},
+  {n:"Pad Thai",e:"🍜",m:"mittag",nu:{e:2100,kh:66,pro:20,fe:22,ba:4,vc:12,sa:2.4}},
+  {n:"Gebratener Reis",e:"🍚",m:"mittag",nu:{e:1800,kh:62,pro:14,fe:16,ba:3,vc:10,sa:2.0}},
+  {n:"Gyoza (5 St.)",e:"🥟",m:"mittag",nu:{e:1100,kh:34,pro:14,fe:12,ba:2,vc:4,sa:1.6}},
+  {n:"Butter Chicken mit Reis",e:"🍛",m:"mittag",nu:{e:2200,kh:62,pro:30,fe:24,ba:4,vc:8,sa:2.2}},
+  {n:"Dal mit Naan",e:"🍛",m:"mittag",nu:{e:1800,kh:60,pro:18,fe:16,ba:12,vc:6,sa:1.8}},
+  {n:"Mac and Cheese",e:"🧀",m:"mittag",nu:{e:2200,kh:60,pro:22,fe:28,ba:3,vc:0,sa:2.2}},
+  {n:"Caesar Salad mit Hähnchen",e:"🥗",m:"mittag",nu:{e:1500,kh:16,pro:28,fe:26,ba:4,vc:12,sa:1.8}},
+  {n:"Griechischer Salat",e:"🥗",m:"mittag",nu:{e:900,kh:10,pro:8,fe:16,ba:4,vc:30,sa:1.6}},
+  {n:"Couscous-Salat",e:"🥗",m:"mittag",nu:{e:1100,kh:40,pro:8,fe:8,ba:6,vc:20,sa:1.0}},
+  // Nachmittag – Obst & Süßes
+  {n:"Mango",e:"🥭",m:"nachmittag",nu:{e:350,kh:20,pro:1,fe:0.4,ba:2,vc:36,sa:0}},
+  {n:"Ananas",e:"🍍",m:"nachmittag",nu:{e:300,kh:16,pro:0.6,fe:0.2,ba:2,vc:40,sa:0}},
+  {n:"Kiwi",e:"🥝",m:"nachmittag",nu:{e:200,kh:11,pro:1,fe:0.5,ba:3,vc:70,sa:0}},
+  {n:"Pfirsich",e:"🍑",m:"nachmittag",nu:{e:200,kh:11,pro:1,fe:0.2,ba:2,vc:10,sa:0}},
+  {n:"Honigmelone",e:"🍈",m:"nachmittag",nu:{e:220,kh:12,pro:1,fe:0.2,ba:1,vc:30,sa:0}},
+  {n:"Mandarinen",e:"🍊",m:"nachmittag",nu:{e:220,kh:12,pro:1,fe:0.2,ba:2,vc:50,sa:0}},
+  {n:"Käsekuchen",e:"🍰",m:"nachmittag",nu:{e:1400,kh:40,pro:10,fe:20,ba:1,vc:2,sa:0.6},treat:true},
+  {n:"Muffin",e:"🧁",m:"nachmittag",nu:{e:1300,kh:44,pro:5,fe:16,ba:1.5,vc:2,sa:0.5},treat:true},
+  {n:"Berliner",e:"🍩",m:"nachmittag",nu:{e:1300,kh:44,pro:6,fe:16,ba:1.5,vc:2,sa:0.5},treat:true},
+  {n:"Tiramisu",e:"🍰",m:"nachmittag",nu:{e:1400,kh:36,pro:8,fe:22,ba:0.5,vc:0,sa:0.3},treat:true},
+  {n:"Churros",e:"🍥",m:"nachmittag",nu:{e:1300,kh:44,pro:5,fe:18,ba:1.5,vc:0,sa:0.5},treat:true},
+  {n:"Milchschnitte",e:"🍫",m:"nachmittag",nu:{e:600,kh:16,pro:3,fe:9,ba:0.5,vc:0,sa:0.2},treat:true},
+  {n:"Mango Sticky Rice",e:"🍚",m:"nachmittag",nu:{e:1400,kh:60,pro:6,fe:14,ba:2,vc:20,sa:0.2},treat:true},
+  // Getränke
+  {n:"Eistee",e:"🧋",m:"getraenk",nu:{e:400,kh:22,pro:0,fe:0,ba:0,vc:2,sa:0},treat:true},
+  {n:"Limonade",e:"🥤",m:"getraenk",nu:{e:450,kh:26,pro:0,fe:0,ba:0,vc:0,sa:0},treat:true},
+  {n:"Ayran",e:"🥛",m:"getraenk",nu:{e:250,kh:6,pro:6,fe:5,ba:0,vc:1,sa:1.0}},
+  {n:"Buttermilch",e:"🥛",m:"getraenk",nu:{e:350,kh:9,pro:8,fe:2,ba:0,vc:2,sa:0.3}},
+  {n:"Mandelmilch",e:"🥛",m:"getraenk",nu:{e:150,kh:3,pro:1,fe:3,ba:0.5,vc:0,sa:0.2}},
+  {n:"Traubensaft",e:"🍇",m:"getraenk",nu:{e:550,kh:32,pro:0.5,fe:0,ba:0,vc:2,sa:0}},
+  {n:"Bubble Tea",e:"🧋",m:"getraenk",nu:{e:900,kh:48,pro:2,fe:4,ba:0.5,vc:0,sa:0.2},treat:true},
+  // Naschen
+  {n:"Nachos mit Käse",e:"🧀",m:"suess",nu:{e:1600,kh:44,pro:10,fe:24,ba:5,vc:6,sa:2.0},treat:true},
+  {n:"Hotdog",e:"🌭",m:"suess",nu:{e:1400,kh:34,pro:14,fe:22,ba:2,vc:4,sa:2.2},treat:true},
+  {n:"Schokolade (Tafel)",e:"🍫",m:"suess",nu:{e:1150,kh:28,pro:4,fe:18,ba:2,vc:0,sa:0.1},treat:true},
+  {n:"Pralinen",e:"🍫",m:"suess",nu:{e:900,kh:24,pro:3,fe:14,ba:1,vc:0,sa:0.1},treat:true},
+  {n:"Lolli",e:"🍭",m:"suess",nu:{e:250,kh:15,pro:0,fe:0,ba:0,vc:0,sa:0},treat:true},
+  {n:"Baklava",e:"🍯",m:"suess",nu:{e:1500,kh:44,pro:6,fe:24,ba:2,vc:0,sa:0.3},treat:true},
+  {n:"Mochi",e:"🍡",m:"suess",nu:{e:500,kh:26,pro:2,fe:2,ba:1,vc:0,sa:0.1},treat:true},
+];
+
+// ---- State ----
+
+// ---- Baukasten: Grundnahrungsmittel zum Selberbauen ----
+// Werte pro Portion, umgerechnet aus der Schweizer Naehrwertdatenbank des BLV
+// (naehrwertdaten.ch, Blatt "Generische Lebensmittel", Stand 07/2026). p = Portionstext.
+const BASE = [
+  {n:"Scheibe Vollkornbrot",e:"🍞",p:"1 Scheibe (45 g)",nu:{e:405,kh:17.2,pro:3.9,fe:0.6,ba:3.1,vc:0.0,sa:0.63}},
+  {n:"Scheibe Weissbrot",e:"🍞",p:"1 Scheibe (40 g)",nu:{e:412,kh:19.6,pro:3.4,fe:0.3,ba:1.0,vc:0.0,sa:0.68}},
+  {n:"Toastbrot",e:"🍞",p:"1 Scheibe (25 g)",nu:{e:285,kh:10.9,pro:2.3,fe:1.2,ba:1.9,vc:0.0,sa:0.33}},
+  {n:"Brötchen",e:"🥖",p:"1 Stück (60 g)",nu:{e:624,kh:29.1,pro:5.5,fe:0.5,ba:1.8,vc:0.0,sa:0.96}},
+  {n:"Knäckebrot",e:"🍘",p:"1 Scheibe (10 g)",nu:{e:137,kh:5.8,pro:1.2,fe:0.2,ba:1.5,vc:0.0,sa:0.15}},
+  {n:"Nudeln (gekocht)",e:"🍝",p:"1 Teller (200 g)",nu:{e:1340,kh:62.4,pro:11.8,fe:1.2,ba:4.8,vc:0.0,sa:2.0}},
+  {n:"Reis (gekocht)",e:"🍚",p:"1 Portion (180 g)",nu:{e:891,kh:46.4,pro:4.5,fe:0.5,ba:0.5,vc:0.0,sa:2.34}},
+  {n:"Kartoffeln (gekocht)",e:"🥔",p:"3 mittlere (200 g)",nu:{e:640,kh:31.2,pro:4.0,fe:0.2,ba:4.2,vc:31.6,sa:0.0}},
+  {n:"Haferflocken",e:"🥣",p:"4 EL (40 g)",nu:{e:640,kh:23.8,pro:5.4,fe:3.0,ba:4.2,vc:0.0,sa:0.0}},
+  {n:"Pommes frites",e:"🍟",p:"1 Portion (120 g)",nu:{e:1074,kh:39.1,pro:4.6,fe:7.9,ba:5.0,vc:2.9,sa:0.0}},
+  {n:"Butter",e:"🧈",p:"1 TL (10 g)",nu:{e:307,kh:0.1,pro:0.1,fe:8.2,ba:0.0,vc:0.0,sa:0.0}},
+  {n:"Margarine",e:"🧈",p:"1 TL (10 g)",nu:{e:286,kh:0.0,pro:0.1,fe:7.7,ba:0.0,vc:0.0,sa:0.02}},
+  {n:"Frischkäse",e:"🧀",p:"1 EL (20 g)",nu:{e:290,kh:0.9,pro:2.2,fe:6.4,ba:0.0,vc:0.0,sa:0.26}},
+  {n:"Konfitüre",e:"🍓",p:"1 EL (20 g)",nu:{e:208,kh:11.7,pro:0.1,fe:0.1,ba:0.4,vc:0.8,sa:0.0}},
+  {n:"Honig",e:"🍯",p:"1 TL (15 g)",nu:{e:195,kh:11.4,pro:0.1,fe:0.0,ba:0.0,vc:0.3,sa:0.0}},
+  {n:"Nuss-Nougat-Creme",e:"🍫",p:"1 TL (15 g)",nu:{e:344,kh:8.4,pro:0.9,fe:4.9,ba:0.4,vc:0.1,sa:0.01}},
+  {n:"Olivenöl",e:"🫒",p:"1 EL (10 g)",nu:{e:370,kh:0.0,pro:0.0,fe:10.0,ba:0.0,vc:0.0,sa:0.0}},
+  {n:"Ketchup",e:"🍅",p:"1 EL (20 g)",nu:{e:100,kh:5.2,pro:0.4,fe:0.1,ba:0.2,vc:3.0,sa:0.56}},
+  {n:"Mayonnaise",e:"🥚",p:"1 EL (15 g)",nu:{e:428,kh:0.4,pro:0.2,fe:11.3,ba:0.0,vc:0.1,sa:0.21}},
+  {n:"Scheibe Käse",e:"🧀",p:"1 Scheibe (30 g)",nu:{e:507,kh:0.0,pro:8.5,fe:9.8,ba:0.0,vc:0.0,sa:0.12}},
+  {n:"Scheibe Schinken",e:"🍖",p:"1 Scheibe (20 g)",nu:{e:158,kh:0.3,pro:4.7,fe:2.0,ba:0.0,vc:1.9,sa:0.44}},
+  {n:"Salami",e:"🍕",p:"3 Scheiben (15 g)",nu:{e:228,kh:0.0,pro:3.6,fe:4.5,ba:0.0,vc:2.8,sa:0.58}},
+  {n:"Ei",e:"🥚",p:"1 Ei (60 g)",nu:{e:389,kh:0.2,pro:8.4,fe:6.5,ba:0.0,vc:0.0,sa:0.24}},
+  {n:"Hähnchenbrust",e:"🍗",p:"1 Stück (100 g)",nu:{e:455,kh:0.0,pro:24.6,fe:1.0,ba:0.0,vc:0.0,sa:0.1}},
+  {n:"Rindfleisch",e:"🥩",p:"1 Portion (100 g)",nu:{e:574,kh:0.0,pro:21.4,fe:5.7,ba:0.0,vc:0.0,sa:0.1}},
+  {n:"Lachs",e:"🐟",p:"1 Filet (100 g)",nu:{e:832,kh:0.0,pro:18.7,fe:13.9,ba:0.0,vc:1.0,sa:0.2}},
+  {n:"Thunfisch (Dose)",e:"🐟",p:"1/2 Dose (50 g)",nu:{e:230,kh:0.0,pro:12.4,fe:0.5,ba:0.0,vc:0.0,sa:0.35}},
+  {n:"Tofu",e:"🧊",p:"1 Portion (100 g)",nu:{e:617,kh:2.9,pro:14.7,fe:8.5,ba:0.5,vc:0.5,sa:0.1}},
+  {n:"Linsen (gekocht)",e:"🫘",p:"1 Portion (150 g)",nu:{e:700,kh:20.2,pro:13.2,fe:0.8,ba:12.8,vc:2.2,sa:0.0}},
+  {n:"Kichererbsen",e:"🫘",p:"1 Portion (150 g)",nu:{e:825,kh:25.2,pro:10.9,fe:3.0,ba:12.6,vc:1.8,sa:0.0}},
+  {n:"Joghurt nature",e:"🥛",p:"1 Becher (150 g)",nu:{e:416,kh:6.8,pro:5.8,fe:5.4,ba:0.0,vc:3.0,sa:0.15}},
+  {n:"Quark",e:"🥛",p:"1 Becher (150 g)",nu:{e:622,kh:6.1,pro:14.1,fe:7.5,ba:0.0,vc:0.3,sa:0.15}},
+  {n:"Milch",e:"🥛",p:"1 Glas (200 ml)",nu:{e:564,kh:9.4,pro:6.4,fe:8.0,ba:0.0,vc:2.0,sa:0.2}},
+  {n:"Apfel",e:"🍏",p:"1 Stück (130 g)",nu:{e:289,kh:15.1,pro:0.4,fe:0.4,ba:1.8,vc:9.4,sa:0.0}},
+  {n:"Banane",e:"🍌",p:"1 Stück (120 g)",nu:{e:457,kh:23.6,pro:1.3,fe:0.2,ba:3.2,vc:14.3,sa:0.0}},
+  {n:"Erdbeeren",e:"🍓",p:"1 Handvoll (100 g)",nu:{e:158,kh:6.0,pro:0.6,fe:0.4,ba:3.8,vc:55.8,sa:0.0}},
+  {n:"Orange",e:"🍊",p:"1 Stück (150 g)",nu:{e:288,kh:12.0,pro:1.2,fe:0.3,ba:4.1,vc:76.3,sa:0.0}},
+  {n:"Tomate",e:"🍅",p:"1 Stück (80 g)",nu:{e:72,kh:2.6,pro:0.7,fe:0.2,ba:1.0,vc:20.4,sa:0.0}},
+  {n:"Gurke",e:"🥒",p:"1/3 Stück (80 g)",nu:{e:39,kh:1.4,pro:0.6,fe:0.0,ba:0.6,vc:7.1,sa:0.0}},
+  {n:"Karotte",e:"🥕",p:"1 Stück (70 g)",nu:{e:123,kh:5.3,pro:0.4,fe:0.3,ba:1.9,vc:2.2,sa:0.07}},
+  {n:"Paprika",e:"🫑",p:"1/2 Stück (80 g)",nu:{e:106,kh:4.7,pro:0.7,fe:0.1,ba:1.4,vc:119.2,sa:0.0}},
+  {n:"Blattsalat",e:"🥬",p:"1 Handvoll (30 g)",nu:{e:20,kh:0.3,pro:0.4,fe:0.1,ba:0.4,vc:2.5,sa:0.0}},
+  {n:"Brokkoli",e:"🥦",p:"1 Portion (100 g)",nu:{e:163,kh:3.2,pro:3.6,fe:0.6,ba:3.2,vc:102.9,sa:0.0}},
+  {n:"Mais",e:"🌽",p:"2 EL (60 g)",nu:{e:233,kh:8.2,pro:2.1,fe:1.1,ba:1.9,vc:3.5,sa:0.0}},
+  {n:"Erbsen",e:"🟢",p:"1 Portion (80 g)",nu:{e:334,kh:10.0,pro:6.1,fe:0.6,ba:4.6,vc:28.1,sa:0.0}}
+];
+const BUILD_ID = "baukasten";
+let build = [];   // aktuell zusammengestellte Zutaten
+
+let eaten = [];
+let counts = {kh:0,pro:0,fett:0,bal:0,vit:0,salz:0,energy:0};
+let activeMeal = MEALS[0].id;
+let points = parseInt(localStorage.getItem("et_points")||"0",10);
+let tipList = null, tipIdx = 0;   // rotierende Tipp-Liste; null = muss neu berechnet werden
+
+const $ = s => document.querySelector(s);
+
+// ---- Zahlen-Formatierung (deutsch) ----
+function fmt(v,md=1){ return Number(v).toLocaleString('de-DE',{maximumFractionDigits:md,minimumFractionDigits:0}); }
+
+// ---- Zählen ----
+// q = Portionsanteil (0.5 halbe, 1 ganze, 2 doppelte Portion)
+function qOf(f){ return f.q || 1; }
+// Nährwerte einer Mahlzeit inklusive Portionsanteil
+function nuOf(f){
+  const n=f.nu, q=qOf(f);
+  if(q===1) return n;
+  const o={}; for(const k in n) o[k]=n[k]*q;
+  return o;
+}
+function qLabel(q){ return q===0.5 ? "½" : (q===2 ? "2×" : "1×"); }
+function recount(){
+  counts={kh:0,pro:0,fett:0,bal:0,vit:0,salz:0,energy:0};
+  eaten.forEach(f=>{const n=nuOf(f);
+    counts.kh+=n.kh; counts.pro+=n.pro; counts.fett+=n.fe;
+    counts.bal+=n.ba; counts.vit+=n.vc; counts.salz+=n.sa; counts.energy+=n.e;});
+}
+
+// ---- Zustände: "opt" (optimal) | "ok" (akzeptabel) | "low" | "over" ----
+function cfgOf(k){ return k==="energy" ? ENERGY : NUTRIENTS[k]; }
+function stateOf(k){
+  const g=cfgOf(k), v=(k==="energy")?counts.energy:counts[k];
+  if(g.kind!=="max" && v<g.min) return "low";
+  if(g.kind!=="min" && v>g.max) return "over";
+  const optLo = g.kind==="max" || v>=g.optMin;
+  const optHi = g.kind==="min" || v<=g.optMax;
+  return (optLo && optHi) ? "opt" : "ok";
+}
+
+// ---- Säulen bauen ----
+const PAD=6, WELL_H=190;
+function buildColumns(){
+  const wrap=$("#columns");wrap.innerHTML="";
+  const innerH=WELL_H-2*PAD;
+  const rect=(lo,hi,scale)=>{const b=Math.max(0,lo),t=Math.min(scale,hi);
+    return {bottom:PAD+(b/scale)*innerH, height:Math.max(0,((t-b)/scale)*innerH)};};
+  ORDER.forEach(k=>{
+    const g=NUTRIENTS[k];
+    let accLo,accHi,optLo,optHi;
+    if(g.kind==="max"){accLo=0;accHi=g.max;optLo=0;optHi=g.optMax;}
+    else if(g.kind==="min"){accLo=g.min;accHi=g.scale;optLo=g.optMin;optHi=g.scale;}
+    else {accLo=g.min;accHi=g.max;optLo=g.optMin;optHi=g.optMax;}
+    const acc=rect(accLo,accHi,g.scale), opt=rect(optLo,optHi,g.scale);
+    const col=document.createElement("div");
+    col.className="col";col.dataset.k=k;
+    col.innerHTML=`
+      <div class="col-head">${g.emo}</div>
+      <div class="well" style="height:${WELL_H}px">
+        <div class="band" style="bottom:${acc.bottom}px;height:${acc.height}px"></div>
+        <div class="band inner" style="bottom:${opt.bottom}px;height:${opt.height}px"></div>
+        <div class="blocks">
+          <div class="fill-base" style="background-color:${g.raw}"></div>
+          <div class="fill-over"></div>
+        </div>
+      </div>
+      <div class="col-cnt">0<small> ${g.unit}</small></div>
+      <div class="col-tick"></div>
+      <div class="col-name">${g.short}</div>`;
+    bindTip(col, ()=>colTip(k));
+    wrap.appendChild(col);
+  });
+}
+
+// ---- Render Säulen ----
+function renderColumns(){
+  const innerH=WELL_H-2*PAD;
+  ORDER.forEach(k=>{
+    const g=NUTRIENTS[k], v=counts[k], st=stateOf(k);
+    const col=document.querySelector(`.col[data-k="${k}"]`);
+    const well=col.querySelector(".well");
+    well.classList.toggle("ok", st==="ok");
+    well.classList.toggle("opt", st==="opt");
+    const baseVal = g.kind==="min" ? v : Math.min(v, g.max);
+    const overVal = g.kind==="min" ? 0 : Math.max(0, v-g.max);
+    const baseH = Math.min(baseVal/g.scale,1)*innerH;
+    const overH = Math.min((baseVal+overVal)/g.scale,1)*innerH - baseH;
+    col.querySelector(".fill-base").style.height=Math.max(0,baseH)+"px";
+    col.querySelector(".fill-over").style.height=Math.max(0,overH)+"px";
+    col.querySelector(".col-cnt").innerHTML=`${fmt(v,g.dec)}<small> ${g.unit}</small>`;
+    col.querySelector(".col-tick").innerHTML =
+      st==="opt" ? "💯" : st==="ok" ? "✅" : st==="over" ? "⚠️" : `<span class="need">+${fmt(g.min-v,0)}</span>`;
+  });
+}
+
+// ---- Render Energie ----
+function renderEnergy(){
+  const v=counts.energy;
+  $("#eNow").textContent=fmt(v,0);
+  $("#eFill").style.width=Math.min(v/ENERGY.scale,1)*100+"%";
+  $("#ewrap").classList.toggle("over", v>ENERGY.max);
+}
+
+// ---- Info-Boxen (Tooltip) ----
+function foodTip(f){
+  const n=nuOf(f), kcal=Math.round(n.e/4.184);
+  const rows=[
+    ["⚡ Energie", `${fmt(n.e,0)} kJ · ${fmt(kcal,0)} kcal`],
+    ["🍞 Kohlenhydrate", `${fmt(n.kh,1)} g`],
+    ["💪 Proteine", `${fmt(n.pro,1)} g`],
+    ["🛡️ Fette", `${fmt(n.fe,1)} g`],
+    ["🧹 Ballaststoffe", `${fmt(n.ba,1)} g`],
+    ["⭐ Vitamin C", `${fmt(n.vc,0)} mg`],
+    ["🧂 Salz", `${fmt(n.sa,1)} g`],
+  ];
+  return `<div class="tip-h">${f.e} ${f.n}${f.treat?" 🍬":""}</div>`+
+    (qOf(f)!==1?`<div class="tip-r"><span>Portion</span><b>${qLabel(qOf(f))}</b></div>`:"")+
+    rows.map(r=>`<div class="tip-r"><span>${r[0]}</span><b>${r[1]}</b></div>`).join("");
+}
+function rangeStrings(g){
+  if(g.kind==="min") return {opt:`ab ${fmt(g.optMin,0)} ${g.unit}`, ok:`ab ${fmt(g.min,0)} ${g.unit}`};
+  if(g.kind==="max") return {opt:`bis ${fmt(g.optMax,g.dec)} ${g.unit}`, ok:`bis ${fmt(g.max,g.dec)} ${g.unit}`};
+  return {opt:`${fmt(g.optMin,0)}–${fmt(g.optMax,0)} ${g.unit}`, ok:`${fmt(g.min,0)}–${fmt(g.max,0)} ${g.unit}`};
+}
+function stateNote(g,v,st){
+  return st==="opt" ? "optimal 💯"
+       : st==="ok"  ? "im grünen Bereich ✅ – geht noch optimaler"
+       : st==="over"? `${fmt(v-g.max,g.dec)} ${g.unit} zu viel ⚠️`
+       :              `noch ${fmt(g.min-v,g.dec)} ${g.unit} bis in den Bereich`;
+}
+function colTip(k){
+  const g=NUTRIENTS[k], v=counts[k], st=stateOf(k), rs=rangeStrings(g);
+  return `<div class="tip-h">${g.emo} ${g.name}</div>
+    <div class="tip-r"><span>Heute</span><b>${fmt(v,g.dec)} ${g.unit}</b></div>
+    <div class="tip-r"><span>Optimal 💯</span><b>${rs.opt}</b></div>
+    <div class="tip-r"><span>Okay ✅</span><b>${rs.ok}</b></div>
+    <div class="tip-note">${stateNote(g,v,st)}</div>`;
+}
+function energyTip(){
+  const v=counts.energy, kcal=Math.round(v/4.184), st=stateOf("energy"), rs=rangeStrings(ENERGY);
+  return `<div class="tip-h">⚡ Energie</div>
+    <div class="tip-r"><span>Heute</span><b>${fmt(v,0)} kJ · ${fmt(kcal,0)} kcal</b></div>
+    <div class="tip-r"><span>Optimal 💯</span><b>${fmt(ENERGY.optMin,0)}–${fmt(ENERGY.optMax,0)} kJ</b></div>
+    <div class="tip-r"><span>Okay ✅</span><b>${fmt(ENERGY.min,0)}–${fmt(ENERGY.max,0)} kJ</b></div>
+    <div class="tip-note">${st==="opt"?"optimal 💯":st==="ok"?"im grünen Bereich ✅":st==="over"?`${fmt(v-ENERGY.max,0)} kJ zu viel ⚠️`:`noch ${fmt(ENERGY.min-v,0)} kJ bis in den Bereich`}</div>`;
+}
+
+// ---- Tooltip-Steuerung ----
+function showTip(el,html){
+  const tip=$("#tip"); tip.innerHTML=html; tip.classList.add("show");
+  const r=el.getBoundingClientRect(), tr=tip.getBoundingClientRect();
+  let left=r.left+r.width/2 - tr.width/2;
+  left=Math.max(8, Math.min(left, window.innerWidth-tr.width-8));
+  let top=r.top - tr.height - 10;
+  if(top<8) top=r.bottom+10;
+  tip.style.left=left+"px"; tip.style.top=top+"px";
+}
+function hideTip(){ $("#tip").classList.remove("show"); }
+// Beim Scrollen wandert die Karte unter der Infobox weg -> Box schliessen.
+// capture:true, damit auch das Scrollen innerhalb von Spalten erfasst wird.
+window.addEventListener('scroll', hideTip, {capture:true, passive:true});
+window.addEventListener('resize', hideTip, {passive:true});
+function bindTip(el, builder){
+  el.addEventListener('mouseenter',()=>showTip(el,builder()));
+  el.addEventListener('mouseleave',hideTip);
+}
+
+// ---- Karten-Punkte (abgeleitet aus Nährwerten) ----
+function chipsHtml(f){
+  const n=f.nu; let out="";
+  ["kh","pro","fett","bal","vit"].forEach(k=>{
+    const g=NUTRIENTS[k], v=n[g.f]||0;
+    const ref = g.kind==="min" ? g.min : g.max;
+    const frac = v/ref;
+    const dots = frac>=0.28 ? 2 : frac>=0.10 ? 1 : 0;
+    for(let i=0;i<dots;i++) out+=`<i style="background:${g.raw}"></i>`;
+  });
+  if((n.sa||0)>=1.2) out+=`<i style="background:${NUTRIENTS.salz.raw}" title="salzig"></i>`;
+  return out || `<span class="none">nur Durst-Löscher</span>`;
+}
+
+// ---- Render Speisekarte ----
+function renderTabs(){
+  const wrap=$("#tabs");wrap.innerHTML="";
+  const tabs = MEALS.concat([{id:BUILD_ID, icon:"🧩", name:"Baukasten"}]);
+  tabs.forEach(m=>{
+    const active=m.id===activeMeal;
+    const b=document.createElement("button");
+    b.className="tab"+(active?" active":" ico")+(m.id===BUILD_ID?" build":"");
+    b.innerHTML = active ? `${m.icon} ${m.name}` : m.icon;
+    b.title=m.name; b.setAttribute("aria-label",m.name);
+    b.onclick=()=>{activeMeal=m.id;renderTabs();renderGrid();};
+    wrap.appendChild(b);
+  });
+}
+// Umlaute und Sonderzeichen egalisieren, damit "muesli", "Müsli" und "MUSLI" alle treffen
+function norm(s){
+  return (s||"").toLowerCase()
+    .replace(/ä/g,"a").replace(/ö/g,"o").replace(/ü/g,"u").replace(/ß/g,"ss")
+    .replace(/ae/g,"a").replace(/oe/g,"o").replace(/ue/g,"u")   // "muesli" findet "Müsli"
+    .normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+    .replace(/[^a-z0-9]+/g," ").trim();
+}
+// Treffer, wenn jedes eingegebene Wort im Namen oder in der Mahlzeit vorkommt
+function matches(f,q){
+  const hay=norm(f.n)+" "+norm((MEALS.find(m=>m.id===f.m)||{}).name);
+  return q.split(" ").every(w=>hay.includes(w));
+}
+function renderGrid(){
+  const wrap=$("#grid");wrap.innerHTML="";
+  const q=norm($("#search").value);
+  const searching=q.length>0;
+  const building = !searching && activeMeal===BUILD_ID;
+  $("#buildBar").hidden = !building;
+  if(building){ renderBuildBar(); renderBaseGrid(); return; }
+  const items = searching ? FOODS.filter(f=>matches(f,q)) : FOODS.filter(f=>f.m===activeMeal);
+  // Die Suche findet auch Baukasten-Zutaten; ein Klick darauf sammelt sie oben ein.
+  const zutaten = searching ? BASE.filter(z=>matchesBase(z,q)) : [];
+  if(searching){
+    const n=items.length+zutaten.length;
+    const detail = zutaten.length
+      ? `${items.length} Gerichte + ${zutaten.length} Zutaten`
+      : `${n===1?"1 Treffer":n+" Treffer"} in allen Kategorien`;
+    $("#gridHead").innerHTML=`<span>🔎 Suche „${$("#search").value.trim()}"</span>`+
+      `<span class="mp-count">${detail}</span>`;
+    // Sammelleiste mitzeigen, solange etwas darin liegt
+    $("#buildBar").hidden = build.length===0;
+    if(build.length) renderBuildBar();
+  }else{
+    const meal=MEALS.find(m=>m.id===activeMeal);
+    $("#gridHead").innerHTML=`<span>${meal.icon} ${meal.name}</span><span class="mp-count">${items.length} Gerichte</span>`;
+  }
+  if(!items.length && !zutaten.length){
+    wrap.innerHTML=`<div class="noHits">Nichts gefunden. Probier einen kürzeren Suchbegriff, z. B. „brot" —`+
+      ` oder bau es dir im 🧩 Baukasten selbst zusammen.</div>`;
+    return;
+  }
+  items.forEach(f=>{
+    const b=document.createElement("button");
+    b.className="food"+(f.treat?" treat":"");
+    const mealIcon = searching ? `<div class="fmeal" title="${(MEALS.find(m=>m.id===f.m)||{}).name||""}">${(MEALS.find(m=>m.id===f.m)||{}).icon||""}</div>` : "";
+    b.innerHTML=`${mealIcon}
+      <div class="fe">${f.e}</div><div class="fn">${f.n}</div>
+      <div class="fchips">${chipsHtml(f)}</div>
+      <div class="fkj">${fmt(f.nu.e,0)} kJ</div>`;
+    b.addEventListener('click',()=>addFood(f));
+    bindTip(b, ()=>foodTip(f));
+    wrap.appendChild(b);
+  });
+  zutaten.forEach(z=>wrap.appendChild(baseCard(z, true)));
+}
+// ---- Baukasten ----
+// Zutaten werden gesammelt, die Naehrwerte einfach addiert; herauskommt eine
+// normale Mahlzeit, die auf dem Teller landet.
+function baseTip(z){
+  const n=z.nu, kcal=Math.round(n.e/4.184);
+  const rows=[
+    ["⚡ Energie", `${fmt(n.e,0)} kJ · ${fmt(kcal,0)} kcal`],
+    ["🍞 Kohlenhydrate", `${fmt(n.kh,1)} g`],
+    ["💪 Proteine", `${fmt(n.pro,1)} g`],
+    ["🛡️ Fette", `${fmt(n.fe,1)} g`],
+    ["🧹 Ballaststoffe", `${fmt(n.ba,1)} g`],
+    ["⭐ Vitamin C", `${fmt(n.vc,0)} mg`],
+    ["🧂 Salz", `${fmt(n.sa,1)} g`],
+  ];
+  return `<div class="tip-h">${z.e} ${z.n}</div>`+
+    `<div class="tip-r"><span>Portion</span><b>${z.p}</b></div>`+
+    rows.map(r=>`<div class="tip-r"><span>${r[0]}</span><b>${r[1]}</b></div>`).join("");
+}
+function sumBuild(){
+  const t={e:0,kh:0,pro:0,fe:0,ba:0,vc:0,sa:0};
+  build.forEach(z=>{for(const k in t) t[k]+=z.nu[k]||0;});
+  for(const k in t) t[k]=Math.round(t[k]*10)/10;
+  t.e=Math.round(t.e);
+  return t;
+}
+function suggestName(){
+  if(!build.length) return "";
+  const names=[...new Set(build.map(z=>z.n.replace(/^Scheibe /,"")))];
+  return names.slice(0,3).join(" + ")+(names.length>3?" + …":"");
+}
+// Zutaten sind auch über die Suche erreichbar, dort mit 🧩 gekennzeichnet
+function matchesBase(z,q){
+  const hay=norm(z.n)+" baukasten zutat zutaten grundnahrungsmittel";
+  return q.split(" ").every(w=>hay.includes(w));
+}
+function baseCard(z, badge){
+  const b=document.createElement("button");
+  b.className="food";
+  b.innerHTML=(badge?`<div class="fmeal" title="Baukasten-Zutat">🧩</div>`:"")+
+    `<div class="fe">${z.e}</div><div class="fn">${z.n}</div>
+     <div class="fp">${z.p}</div>
+     <div class="fkj">${fmt(z.nu.e,0)} kJ</div>`;
+  b.addEventListener('click',()=>{
+    build.push(z);
+    $("#buildBar").hidden=false;
+    renderBuildBar();
+    toast(`🧩 ${z.n} gesammelt`);
+  });
+  bindTip(b, ()=>baseTip(z));
+  return b;
+}
+function renderBaseGrid(){
+  const wrap=$("#grid");
+  $("#gridHead").innerHTML=`<span>🧩 Baukasten</span>`+
+    `<span class="mp-count">${BASE.length} Zutaten – tippe sie an</span>`;
+  BASE.forEach(z=>wrap.appendChild(baseCard(z,false)));
+}
+function renderBuildBar(){
+  const chips=$("#bbChips");chips.innerHTML="";
+  if(!build.length){
+    chips.innerHTML=`<div class="bb-empty">Noch nichts gewählt. Tippe unten Zutaten an, z. B. Brot + Butter + Schinken.</div>`;
+  }else{
+    // gleiche Zutaten zu einem Chip mit Anzahl zusammenfassen
+    const counted=[];
+    build.forEach(z=>{const hit=counted.find(c=>c.z.n===z.n); hit?hit.k++:counted.push({z,k:1});});
+    counted.forEach(c=>{
+      const el=document.createElement("span");
+      el.className="bb-chip";
+      el.innerHTML=`${c.z.e} <b>${c.z.n}</b>${c.k>1?` ×${c.k}`:""} <button class="cx" title="eins weniger">×</button>`;
+      el.querySelector(".cx").onclick=()=>{
+        const i=build.map(z=>z.n).lastIndexOf(c.z.n);
+        if(i>=0) build.splice(i,1);
+        renderBuildBar();
+      };
+      chips.appendChild(el);
+    });
+  }
+  const t=sumBuild();
+  $("#bbSum").innerHTML = build.length
+    ? `Zusammen: <b>${fmt(t.e,0)} kJ</b> · KH <b>${fmt(t.kh,1)} g</b> · Protein <b>${fmt(t.pro,1)} g</b>`+
+      ` · Fett <b>${fmt(t.fe,1)} g</b> · Ballast <b>${fmt(t.ba,1)} g</b> · Vit. C <b>${fmt(t.vc,0)} mg</b>`+
+      ` · Salz <b>${fmt(t.sa,1)} g</b>`
+    : `Die Nährwerte werden einfach zusammengezählt.`;
+  $("#bbName").placeholder = build.length ? suggestName() : "Name, z. B. Schinkenbrot";
+}
+function addBuiltMeal(){
+  if(!build.length){ toast("🧩 Erst ein paar Zutaten antippen!"); return; }
+  const name = ($("#bbName").value.trim() || suggestName());
+  addFood({n:name, e:build[0].e, m:BUILD_ID, nu:sumBuild(), custom:true});
+  build=[]; $("#bbName").value=""; renderBuildBar();
+  $("#buildBar").hidden = activeMeal!==BUILD_ID;   // in der Suche wieder einklappen
+}
+function renderEaten(){
+  const wrap=$("#eatenList");wrap.innerHTML="";
+  eaten.forEach((f,idx)=>{
+    const c=document.createElement("div");
+    const q=qOf(f);
+    c.className="ecard"+(f.treat?" treat":"")+(q!==1?" part":"");
+    c.innerHTML=`<div class="x" title="entfernen">×</div>
+      <button class="qbtn" title="Portion umschalten: halb, ganz, doppelt">${qLabel(q)}</button>
+      <div class="fe">${f.e}</div><div class="fn">${f.n}</div>
+      <div class="fchips">${chipsHtml({nu:nuOf(f)})}</div>
+      <div class="fkj">${fmt(nuOf(f).e,0)} kJ</div>`;
+    c.querySelector(".x").onclick=(e)=>{e.stopPropagation();removeFood(idx);};
+    c.querySelector(".qbtn").onclick=(e)=>{e.stopPropagation();cycleQ(idx);};
+    bindTip(c, ()=>foodTip(f));
+    wrap.appendChild(c);
+  });
+}
+
+function renderAll(){
+  recount();renderColumns();renderEnergy();renderScore();renderEaten();renderPrint();$("#pts").textContent=points;
+  tipList=null;                 // Speiseplan hat sich geändert → Tipps neu berechnen
+  $("#hintBox").hidden=true;    // alten Tipp ausblenden
+}
+
+// ---- Tipp-Motor (Hilfe-Button) ----
+function addNu(c,n,sgn){
+  c.kh+=sgn*n.kh; c.pro+=sgn*n.pro; c.fett+=sgn*n.fe;
+  c.bal+=sgn*n.ba; c.vit+=sgn*n.vc; c.salz+=sgn*n.sa; c.energy+=sgn*n.e;
+}
+function emptyCounts(){ return {kh:0,pro:0,fett:0,bal:0,vit:0,salz:0,energy:0}; }
+function countsFrom(list){ const c=emptyCounts(); list.forEach(f=>addNu(c,nuOf(f),1)); return c; }
+// Strafe = Abstand vom OPTIMAL-Bereich (normiert auf scale); außerhalb des akzeptablen
+// Bereichs zusätzlich stark gewichtet. So steuern die Tipps Richtung 100 Punkte.
+function penOf(k,v){
+  const g=cfgOf(k), scale=g.scale;
+  const oLo=g.kind==="max"?-Infinity:g.optMin, oHi=g.kind==="min"?Infinity:g.optMax;
+  const aLo=g.kind==="max"?-Infinity:g.min,    aHi=g.kind==="min"?Infinity:g.max;
+  const d = v<oLo ? oLo-v : v>oHi ? v-oHi : 0;
+  if(d===0) return 0;
+  const beyondAcc = v<aLo ? aLo-v : v>aHi ? v-aHi : 0;
+  return d/scale + (beyondAcc/scale)*2;
+}
+const SCORE_KEYS=[...ORDER,"energy"];
+function scoreOf(c){ return SCORE_KEYS.reduce((s,k)=>s+penOf(k,c[k]),0); }
+function mainReason(before,after){
+  let best=null,bestDelta=0.0001;
+  SCORE_KEYS.forEach(k=>{ const d=penOf(k,before[k])-penOf(k,after[k]); if(d>bestDelta){bestDelta=d;best=k;} });
+  return best;
+}
+function reasonText(k,before,after){
+  if(!k) return "besser ausgewogen";
+  const name = k==="energy" ? "Energie" : NUTRIENTS[k].name;
+  const emo  = k==="energy" ? "⚡" : NUTRIENTS[k].emo;
+  const inc  = after[k] > before[k];
+  return `${emo} ${inc?"mehr":"weniger"} ${name}`;
+}
+// Naschereien als Empfehlung abwerten, gesunde Alternativen bevorzugen
+function treatBias(a){
+  if(a.type==="remove") return a.f.treat ? 1.35 : 1.0;                 // Naschzeug wegzulassen ist ein guter Tipp
+  if(a.type==="add")    return a.g.treat ? 0.6  : 1.0;                 // kein Junkfood empfehlen
+  return (a.g.treat?0.6:1.0) * (a.f.treat?1.25:1.0);                   // Swap: weg vom Treat = gut
+}
+function buildTips(){
+  const base=countsFrom(eaten), baseScore=scoreOf(base), acts=[];
+  const MIN_GAIN=0.03;
+  // 1) ein Essen weglassen
+  eaten.forEach((f,i)=>{ const c={...base}; addNu(c,nuOf(f),-1);
+    const gain=baseScore-scoreOf(c); if(gain>MIN_GAIN) acts.push({type:"remove",i,f,gain,before:base,after:c}); });
+  // 2) ein Essen gegen ein anderes aus DERSELBEN Kategorie tauschen (bestes je Essen)
+  eaten.forEach((f,i)=>{
+    let bestSwap=null;
+    FOODS.filter(g=>g.m===f.m && g!==f).forEach(g=>{
+      const c={...base}; addNu(c,nuOf(f),-1); addNu(c,g.nu,1);
+      const gain=baseScore-scoreOf(c);
+      const a={type:"swap",i,f,g,gain,before:base,after:c}; a.rank=gain*treatBias(a);
+      if(gain>MIN_GAIN && (!bestSwap||a.rank>bestSwap.rank)) bestSwap=a;
+    });
+    if(bestSwap) acts.push(bestSwap);
+  });
+  // 3) ein weiteres Essen hinzufügen
+  FOODS.forEach(g=>{ const c={...base}; addNu(c,g.nu,1);
+    const gain=baseScore-scoreOf(c); if(gain>MIN_GAIN) acts.push({type:"add",g,gain,before:base,after:c}); });
+  acts.forEach(a=>{ if(a.rank==null) a.rank=a.gain*treatBias(a); });
+  acts.sort((a,b)=>b.rank-a.rank);
+  // Variation: pro Quell-Essen bzw. Ziel-Essen nur die beste Aktion, max 8
+  const seen=new Set(), out=[];
+  for(const a of acts){
+    const key = a.type==="add" ? "add:"+a.g.n : a.type+":"+a.i;
+    if(seen.has(key)) continue; seen.add(key);
+    out.push(a); if(out.length>=8) break;
+  }
+  return {baseScore, list:out};
+}
+function tipMessage(a){
+  const ml=(id)=>{const m=MEALS.find(x=>x.id===id);return m?`${m.icon} ${m.name}`:"";};
+  if(a.type==="remove") return `Lass „${a.f.n}“ weg.`;
+  if(a.type==="swap")   return `Tausche „${a.f.n}“ gegen „${a.g.n}“ (${ml(a.f.m)}).`;
+  return `Nimm zusätzlich „${a.g.n}“ dazu.`;
+}
+function renderHint(msg, why, idx, total, cls){
+  const box=$("#hintBox");
+  box.hidden=false;
+  box.className="hintbox"+(cls?(" "+cls):"");
+  box.innerHTML=`<div class="ht-top"><span class="ht-lab">💡 Tipp</span>`+
+    (total?`<span class="ht-cnt">${idx}/${total}</span>`:"")+`</div>`+
+    `<div class="ht-msg">${msg}</div>`+
+    (why?`<div class="ht-why">→ ${why}</div>`:"");
+}
+function showHint(){
+  if(!tipList){ tipList=buildTips(); tipIdx=0; }
+  if(tipList.baseScore < 0.05){
+    renderHint("Dein Tag ist schon rundum ausgewogen! 🎉 Schließ ihn ab und hol dir den Punkt.", "", 0, 0, "done");
+    return;
+  }
+  if(tipList.list.length===0){
+    renderHint(eaten.length ? "Ich finde gerade keinen einzelnen Tausch, der es klar besser macht – experimentier ruhig selbst weiter." : "Fang an und wähle unten dein erstes Essen aus. 👇","",0,0,"done");
+    return;
+  }
+  const a=tipList.list[tipIdx % tipList.list.length];
+  tipIdx++;
+  renderHint(tipMessage(a), reasonText(mainReason(a.before,a.after),a.before,a.after), ((tipIdx-1)%tipList.list.length)+1, tipList.list.length);
+}
+
+// ---- Actions ----
+function addFood(f){
+  eaten.push({...f, q:f.q||1});
+  renderAll();
+  const empty = f.nu.e===0;
+  toast(empty ? `💧 Gut, immer schön trinken!` : `${f.e} ${f.n} · ${fmt(f.nu.e,0)} kJ`);
+}
+function removeFood(idx){ eaten.splice(idx,1); renderAll(); }
+// Portion durchschalten: ganz -> halb -> doppelt -> ganz
+function cycleQ(idx){
+  const f=eaten[idx], q=qOf(f);
+  f.q = q===1 ? 0.5 : (q===0.5 ? 2 : 1);
+  renderAll();
+  toast(`${f.e} ${f.n} · ${qLabel(f.q)} Portion · ${fmt(nuOf(f).e,0)} kJ`);
+}
+
+const KEYS = [...ORDER,"energy"];
+function nutLabel(k){ return k==="energy" ? "⚡ Energie" : `${NUTRIENTS[k].emo} ${NUTRIENTS[k].name}`; }
+// Tageswertung 0–100: alle optimal = 100, alle akzeptabel = 50, sonst < 50
+function dayScore(){
+  const N=KEYS.length; let inAcc=0, inOpt=0; const low=[], over=[], okList=[];
+  KEYS.forEach(k=>{ const s=stateOf(k);
+    if(s==="low") low.push(k);
+    else if(s==="over") over.push(k);
+    else { inAcc++; if(s==="opt") inOpt++; else okList.push(k); } });
+  const pts = inAcc===N ? Math.round(50 + 50*(inOpt/N)) : Math.round(50*(inAcc/N));
+  return {pts,N,inAcc,inOpt,low,over,okList};
+}
+function renderScore(){
+  const r=dayScore(), el=$("#liveScore");
+  el.textContent=`${r.pts} Pkt`;
+  el.className="livescore "+(r.pts>=100?"opt":r.inAcc===r.N?"ok":"bad");
+}
+function finishDay(){
+  const r=dayScore();
+  points+=r.pts; localStorage.setItem("et_points",points);
+  let big,title,text;
+  if(r.pts===100){
+    big="💯"; title="Perfekter Tag – 100 Punkte!";
+    text="Alle Nährstoffe im optimalen Bereich. Stark! ⭐"; confetti();
+  } else if(r.inAcc===r.N){
+    big="🥈"; title=`${r.pts} Punkte – super!`;
+    text=`Alles im grünen Bereich. Noch nicht optimal: ${r.okList.map(nutLabel).join(", ")}. Feintuning bringt dich Richtung 100!`;
+    if(r.pts>=80) confetti();
+  } else {
+    big="🤔"; title=`${r.pts} Punkte`;
+    let m="";
+    if(r.low.length)  m+=`Zu wenig: ${r.low.map(nutLabel).join(", ")}. `;
+    if(r.over.length) m+=`Zu viel: ${r.over.map(nutLabel).join(", ")}. `;
+    text=m+"Bring erst alle Werte in den grünen Bereich – dann gibt's mindestens 50 Punkte.";
+  }
+  showModal(big,title,text,"Neuer Tag",()=>{resetDay();});
+}
+function resetDay(){ eaten=[]; renderAll(); }
+
+// ---- Tagesmenü drucken ----
+// #printArea wird immer aktuell gehalten; @media print blendet die App aus und zeigt nur die Tabelle.
+function buildPrintTable(){
+  const now=new Date();
+  const head = `<h1>🍴 Mein Tagesmenü</h1>`+
+    `<div class="pmeta">${now.toLocaleDateString("de-DE")} · Tageswertung: ${dayScore().pts}/100 Punkte</div>`;
+  if(!eaten.length) return head+`<p class="pempty">Noch keine Mahlzeiten ausgewählt.</p>`;
+  const rows = eaten.map(f=>{const n=nuOf(f);
+    return `<tr><td>${f.e} ${f.n}${qOf(f)!==1?" ("+qLabel(qOf(f))+")":""}${f.treat?" 🍬":""}</td>`+
+      `<td>${fmt(n.e,0)}</td><td>${fmt(n.kh,1)}</td><td>${fmt(n.pro,1)}</td>`+
+      `<td>${fmt(n.fe,1)}</td><td>${fmt(n.ba,1)}</td><td>${fmt(n.vc,0)}</td><td>${fmt(n.sa,1)}</td></tr>`;
+  }).join("");
+  const sum = `<tr class="sum"><td>Summe (${eaten.length} Mahlzeiten)</td>`+
+    `<td>${fmt(counts.energy,0)}</td><td>${fmt(counts.kh,0)}</td><td>${fmt(counts.pro,0)}</td>`+
+    `<td>${fmt(counts.fett,0)}</td><td>${fmt(counts.bal,0)}</td><td>${fmt(counts.vit,0)}</td><td>${fmt(counts.salz,1)}</td></tr>`;
+  const N=NUTRIENTS;
+  const goal = `<tr class="goal"><td>Optimal-Bereich</td>`+
+    `<td>${fmt(ENERGY.optMin,0)}–${fmt(ENERGY.optMax,0)}</td>`+
+    `<td>${N.kh.optMin}–${N.kh.optMax}</td><td>${N.pro.optMin}–${N.pro.optMax}</td>`+
+    `<td>${N.fett.optMin}–${N.fett.optMax}</td><td>${N.bal.optMin}–${N.bal.optMax}</td>`+
+    `<td>≥${N.vit.optMin}</td><td>≤${fmt(N.salz.optMax,1)}</td></tr>`;
+  return head+`<table><thead><tr>`+
+      `<th>Mahlzeit</th><th>Energie<br>kJ</th><th>KH<br>g</th><th>Protein<br>g</th>`+
+      `<th>Fett<br>g</th><th>Ballast<br>g</th><th>Vit&nbsp;C<br>mg</th><th>Salz<br>g</th>`+
+    `</tr></thead><tbody>${rows}</tbody><tfoot>${sum}${goal}</tfoot></table>`+
+    `<div class="pfoot">Der Ernährungs-Teller · gedruckt am ${now.toLocaleString("de-DE")}</div>`;
+}
+function renderPrint(){ $("#printArea").innerHTML = buildPrintTable(); }
+function printMenu(){
+  if(!eaten.length){ toast("Erst ein paar Mahlzeiten auswählen 🍽️"); return; }
+  renderPrint();
+  window.print();
+}
+
+// ---- UI helpers ----
+let toastT;
+function toast(msg){
+  const t=$("#toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("show"),1500);
+}
+function showModal(big,title,text,btn,cb){
+  $("#modalBig").textContent=big;$("#modalTitle").textContent=title;
+  $("#modalText").textContent=text;$("#modalBtn").textContent=btn;
+  const m=$("#modal");m.classList.add("show");
+  $("#modalBtn").onclick=()=>{m.classList.remove("show");cb&&cb();};
+}
+function confetti(){
+  const emos=["⭐","🎉","🥕","🍎","🥦","🍌","⚡","💪","🛡️","🧹","🏆"];
+  for(let i=0;i<40;i++){
+    const c=document.createElement("div");
+    c.className="confetti";c.textContent=emos[Math.floor(Math.random()*emos.length)];
+    c.style.left=Math.random()*100+"vw";
+    c.style.animationDuration=(1.6+Math.random()*1.4)+"s";
+    c.style.animationDelay=(Math.random()*0.4)+"s";
+    c.style.fontSize=(16+Math.random()*18)+"px";
+    document.body.appendChild(c);
+    setTimeout(()=>c.remove(),3400);
+  }
+}
+function buildLegend(){
+  const score=`<div class="lrow" style="border-top:none"><div class="lc" style="background:#F0A50D">💯</div>
+    <div><b>Punkte pro Tag</b><span>Alle Werte im <b>optimalen</b> (inneren, grünen) Bereich = 100. Alle nur im <b>okay</b> (äußeren) Bereich = 50. Liegt etwas ganz draußen = unter 50.</span></div></div>`;
+  const rangeTxt=g=> g.kind==="min" ? `optimal ab ${fmt(g.optMin,0)}, okay ab ${fmt(g.min,0)} ${g.unit}`
+                   : g.kind==="max" ? `optimal bis ${fmt(g.optMax,1)}, okay bis ${fmt(g.max,1)} ${g.unit}`
+                   : `optimal ${fmt(g.optMin,0)}–${fmt(g.optMax,0)}, okay ${fmt(g.min,0)}–${fmt(g.max,0)} ${g.unit}`;
+  const en=`<div class="lrow"><div class="lc" style="background:#F0A50D">⚡</div>
+    <div><b>Energie – der Treibstoff</b><span>optimal ${fmt(ENERGY.optMin,0)}–${fmt(ENERGY.optMax,0)}, okay ${fmt(ENERGY.min,0)}–${fmt(ENERGY.max,0)} kJ (≈${fmt(Math.round(ENERGY.target/4.184),0)} kcal).</span></div></div>`;
+  const rows=ORDER.map(k=>{const g=NUTRIENTS[k];
+    let extra = k==="vit" ? " · als Vitamin C gemessen" : k==="salz" ? " · so wenig wie möglich" : "";
+    return `<div class="lrow"><div class="lc" style="background:${g.raw}">${g.emo}</div>
+      <div><b>${g.name} – ${g.sub}</b><span>${rangeTxt(g)}${extra}.</span></div></div>`;}).join("");
+  $("#legendBody").innerHTML=score+en+rows;
+}
+
+// ---- Init ----
+(function initEnergyBar(){
+  $("#eGoal").textContent=fmt(ENERGY.target,0);
+  const eb=$("#eband");
+  eb.style.left=(ENERGY.min/ENERGY.scale*100)+"%";
+  eb.style.width=((ENERGY.max-ENERGY.min)/ENERGY.scale*100)+"%";
+  const ebo=$("#ebandOpt");
+  ebo.style.left=(ENERGY.optMin/ENERGY.scale*100)+"%";
+  ebo.style.width=((ENERGY.optMax-ENERGY.optMin)/ENERGY.scale*100)+"%";
+  bindTip($("#ebar"), energyTip);
+})();
+buildColumns();buildLegend();renderTabs();renderGrid();renderAll();
+$("#finishBtn").onclick=finishDay;
+$("#hintBtn").onclick=showHint;
+$("#printBtn").onclick=printMenu;
+$("#resetBtn").onclick=resetDay;
+
+// ---- Suche ----
+// Waehrend gesucht wird, zeigt das Panel Treffer aus allen Kategorien; die Reiter
+// bleiben bedienbar und beenden die Suche.
+(function initSearch(){
+  const inp=$("#search"), clr=$("#searchClear");
+  const sync=()=>{ clr.hidden = inp.value.trim()===""; renderGrid(); };
+  inp.addEventListener("input", sync);
+  inp.addEventListener("keydown", e=>{ if(e.key==="Escape"){ inp.value=""; sync(); inp.blur(); } });
+  clr.addEventListener("click", ()=>{ inp.value=""; sync(); inp.focus(); });
+  document.querySelector("#tabs").addEventListener("click", ()=>{ if(inp.value){ inp.value=""; clr.hidden=true; } }, true);
+})();
+
+// ---- Baukasten-Bedienung ----
+$("#bbAdd").onclick=addBuiltMeal;
+$("#bbClear").onclick=()=>{ build=[]; $("#bbName").value=""; renderBuildBar(); $("#buildBar").hidden = activeMeal!==BUILD_ID; };
+$("#bbName").addEventListener("keydown", e=>{ if(e.key==="Enter") addBuiltMeal(); });
+</script>
+<script>
+// Liegt die App in einem Ordner mit anderen Apps (Dateiname != index.html), wird der
+// Scope auf genau diese Seite begrenzt - sonst wuerden sich die Service Worker der
+// Nachbar-Apps gegenseitig verdraengen.
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        const file = location.pathname.split('/').pop();
+        const opts = (!file || file === 'index.html') ? {} : { scope: file };
+        navigator.serviceWorker.register('teller_sw.js', opts)
+            .catch((err) => console.log('Service Worker nicht registriert:', err));
+    });
+}
+</script>
+</body>
+</html>
